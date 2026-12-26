@@ -60,3 +60,15 @@ accepted as 3D, mostly because `colour + glow * amount` has the same shape as a 
 and must not be added to itself. That leaves 18, and the pictures show that most of those do draw a 3D scene.
 
 Of the 195 shaders tagged 3D, 14 are refused, which was 9 before this change. The verdicts on the gate and dev sets stayed the same.
+
+# Step 2: conversion to HLSL
+
+## Rules, fixed before the converter was written
+
+- **Compiler and drawing:** Microsoft's own HLSL compiler (`d3dcompiler_47.dll`, `ps_5_0`) and Direct3D 11 on the processor (WARP). Unity is not part of this test.
+- **Original:** the GLSL in headless Chromium, at 192 x 108 and `iTime` 4.
+- **A small test passes** when the original draws white and the converted shader draws white.
+- **A shader matches** when at least 90% of its pixels differ less than 6% from the original at that pixel or one of its 8 neighbours.
+- A shader counts only if its original compiles and draws in time.
+- **Blind set:** 255 of the 855 openly licensed shaders with one pass and no inputs, picked by a hash of their id and put away before the converter was written.
+  The other 600 are for development. The first run over the blind set counts.
