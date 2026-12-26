@@ -83,9 +83,9 @@ They are left out above. With them it is 251 of 255.
 | Shader | Result | Reason |
 |---|---|---|
 | [lsySD1](https://www.shadertoy.com/view/lsySD1) | 89.3%, just under the 90% | the two originals agree in only 87.0% |
-| [msKyDR](https://www.shadertoy.com/view/msKyDR) | refused | textures are not supported yet |
-| [MsXfD7](https://www.shadertoy.com/view/MsXfD7) | refused | textures are not supported yet |
-| [wtB3Rz](https://www.shadertoy.com/view/wtB3Rz) | refused | textures are not supported yet |
+| [msKyDR](https://www.shadertoy.com/view/msKyDR) | refused | textures were not supported then |
+| [MsXfD7](https://www.shadertoy.com/view/MsXfD7) | refused | textures were not supported then |
+| [wtB3Rz](https://www.shadertoy.com/view/wtB3Rz) | refused | textures were not supported then |
 
 - **Two originals:** every original was drawn twice in Chromium, with SwiftShader and with Direct3D on WARP. Matching one of them is enough. In 24 of the 234 they differ from each other.
 - **Weak matches:** 44 of the 230 are so plain that a single colour would match as well.
@@ -93,15 +93,40 @@ They are left out above. With them it is 251 of 255.
 - **Development set:** 596 of 598 match, the other two need textures. The converter was built on these.
 - **Not tested:** Unity, a real graphics card, a headset and speed.
 
+# Textures, 26 December 2026
+
+Shaders with one pass that read a noise texture, a 3D texture or a cubemap. Same rules as step 2, with test textures made for it: the ones of Shadertoy are not used.
+78 shaders were for development. Another 75 were put away before the work started, and the first run over those counts.
+
+**73 of 73 match.** The originals of the other two do not compile with the kind of texture that they are given.
+
+- **Weak matches:** 13 of the 73 are so plain that a single colour would match as well. In 5 the two originals differ from each other.
+- **Development set:** 74 of 74 match, the originals of the other 4 do not compile.
+- The 5 shaders that step 2 refused for their textures now match too. That is not a blind test.
+- **A guess:** a cubemap and a 3D texture look the same in GLSL. When the guess is wrong you choose it in the window.
+
 # Step 3: Unity
 
 26 December 2026, Unity 2022.3.22f1, built-in pipeline, linear colours, a desktop graphics card. The 26 shaders of the development set whose camera is found, so this is not a blind test.
 The generated shader is the swapped and converted shader on the inside of a box.
 
 - **Compiling:** all 26 compile for PC (one eye, instanced and side by side) and for Quest (multiview, on Vulkan and OpenGL ES). Shaders with a planted error in one of those are refused in that one only.
-- **Picture:** from the shader's own camera, 24 of 26 match the original by the rule of step 2. The other two, ldG3R3 and lsKXDW, already failed in step 1.
+- **Picture:** from the shader's own camera, 24 of 26 match the original by the rule of step 2. The other two, ldG3R3 and lsKXDW, already failed in step 1. This is with the effects that are fixed to the screen. Without those, as in VR, 4lsXzj and MtKyD1 look different on purpose.
 - **Both eyes:** picture and depth of each eye equal those of a plain camera at the place of that eye, in both PC modes. The two eyes were set up by hand in the editor, without a headset.
-- **Depth:** on a ball and a floor whose distance is known exactly, half of the pixels up to 28 m away are within 0.13 mm, and 99% within 0.8% of their distance.
-- **Speed on a desktop graphics card**, two eyes of 2064 x 2208: 24 of 26 take less than 11 ms, which is 90 fps. The slowest takes 51 ms.
-- **Not tested:** a headset, a Quest (it only compiles), VRChat itself, mirrors, and the VRChat camera.
-- **Known limit:** a sky gets the depth of the last place the shader looked, not infinity. Objects behind that disappear.
+- **Depth:** on a ball and a floor whose distance is known exactly, half of the pixels up to 28 m away are within 0.13 mm, and 99% within 0.8% of their distance. A sky is behind everything.
+- **Mirrors:** of the solid pixels seen in a mirror, 99.9% have a depth within 2% at 1 m, and 97.9% at 4 m.
+- **Lower resolution:** drawn as a picture at half the resolution, 92% of the pixels keep their colour and 97% of the solid ones their depth within 2%.
+- **Speed**, two eyes of 2064 x 2208: 24 of 26 take less than 11 ms, which is 90 fps. The slowest takes 60 ms.
+- **Textures:** 42 of the 78 development shaders have a camera that is found. All 42 compile for PC and Quest. 26 of them use no cubemap, and 21 of those match the original.
+
+# Step 4: the package
+
+Tested in a world project with VRChat SDK 3.10.7, in VRChat's simulator with one player, and by installing the zip in an empty project.
+
+- The Udon script compiles. Sliders, colours, presets, time, fading, riding along and the lower resolution do what they should.
+- Quality is saved for the visitor and read back.
+- Data as it arrives for somebody who joins later gives the same shader, settings and time. This was simulated: there was no second player.
+- The automatic quality was run against five made-up headsets. It settles, and goes back to full quality when the shader is not what makes the world slow.
+- The upload check gives a warning for a shader that is too heavy, and none for the demo scene. No world was uploaded.
+
+**Not tested:** a headset, the speed on a Quest, VRChat itself, the VRChat camera, and several players.

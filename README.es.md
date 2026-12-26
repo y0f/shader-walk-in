@@ -4,83 +4,104 @@
 
 <h1 align="center">shader walk-in</h1>
 
-<p align="center">Pega un shader 3D y paséate por dentro en VRChat.<br>Un primer prototipo: el cambio de cámara funciona, la herramienta para Unity todavía no existe.</p>
+<p align="center">Pega un shader 3D y paséate por dentro en VRChat.</p>
 
 <p align="center">
   <a href="README.md">English</a> | <a href="README.ja.md">日本語</a> | <a href="README.ko.md">한국어</a> | <a href="README.zh-CN.md">简体中文</a> | Español
 </p>
 
 <p align="center">
-  <a href="#cómo-funciona">Cómo funciona</a> · <a href="#resultados">Resultados</a> · <a href="#hoja-de-ruta">Hoja de ruta</a> · <a href="#pruébalo">Pruébalo</a>
+  <a href="#instalación">Instalación</a> · <a href="docs/usage.md">Cómo se usa (en inglés)</a> · <a href="#cómo-funciona">Cómo funciona</a> · <a href="#resultados">Resultados</a> · <a href="#hoja-de-ruta">Hoja de ruta</a>
 </p>
 
-## Qué hará
+<p align="center">
+  <img src=".github/window.png" width="800" alt="La ventana en Unity: a la izquierda el código y los ajustes, a la derecha el shader">
+</p>
 
-Pegas un shader 3D, por ejemplo de Shadertoy, en una ventana de Unity. La herramienta lo convierte en un lugar por el que te paseas en VR junto con otras personas.
+Pegas un shader 3D, por ejemplo de Shadertoy, en una ventana de Unity. Se convierte en un lugar por el que te paseas en VR junto con otras personas. Los números y colores del código pasan a ser controles deslizantes.
 
-**Todavía no hay paquete para Unity.** Lo que funciona por ahora es encontrar y sustituir la cámara dentro de un shader, y convertir shaders a HLSL, el lenguaje que usa Unity.
+## Instalación
+
+Necesitas un proyecto de mundo con el SDK de VRChat 3.10.7 o una versión 3.10 posterior.
+
+1. Añade esta lista al VRChat Creator Companion, en `Settings > Packages > Add Repository`:
+   `https://raw.githubusercontent.com/y0f/shader-walk-in/main/index.json`
+2. Abre ahí tu proyecto y añade **shader walk-in**. También puedes descomprimir el zip de la [última versión](https://github.com/y0f/shader-walk-in/releases) en `Packages/io.github.y0f.shader-walk-in`.
+3. En Unity, elige `Tools > Shader walk-in > Make a demo scene`, u `Open` para pegar un shader.
+
+La [guía](docs/usage.md) (en inglés) explica el resto: cámara, ajustes, texturas, velocidad y uso desde Udon.
 
 ## Cómo funciona
 
 1. Un analizador escrito en C# lee el GLSL y deduce el tipo de cada expresión.
 2. Busca el primer `origin + direction * distance` cuya dirección cambia en cada píxel. Ese es el rayo de la cámara.
 3. Sigue el origen y la dirección hasta donde termina la cámara del propio shader, y pone ahí una llamada que registra o sustituye el rayo.
-4. Registra la última distancia del rayo que consultó el shader. Eso da la profundidad, para que más adelante otros jugadores puedan estar delante o detrás de las cosas.
+4. Registra la última distancia del rayo que consultó el shader. Eso da la profundidad, para que otros jugadores puedan estar delante o detrás de las cosas.
 5. Convierte el shader a HLSL.
 
 ## Resultados
 
-Probado con 20 shaders de licencia abierta, elegidos antes de leer su código: **el cambio de cámara funcionó en 14, y 11 de ellos también tenían la profundidad correcta.** Otros dos funcionan tras correcciones posteriores. Todos los detalles, también de lo que falla, están en los [resultados](RESULTS.md) (en inglés).
+| Prueba | Resultado |
+|---|---|
+| Encontrar la cámara, 20 shaders elegidos antes de leer su código | 14 funcionan, 11 de ellos también con profundidad |
+| Conversión a HLSL, 234 shaders nunca usados antes | 230 coinciden con el original |
+| Conversión con texturas, 73 shaders nunca usados antes | 73 coinciden con el original |
+| En Unity, 26 shaders de desarrollo con cámara | 24 coinciden con el original, con la imagen y la profundidad correctas para cada ojo |
 
-**Conversión a HLSL:** 230 de 234 shaders con los que nunca se había ejecutado coinciden con la imagen original. Tres necesitan texturas y uno se queda justo por debajo.
-
-La prueba dibuja con el procesador. **En Unity**, 24 de los 26 shaders de desarrollo con cámara coinciden con el original, con la imagen y la profundidad correctas para cada ojo.
+Los dos ojos se colocaron a mano en el editor. El mundo, el panel y el guardado se probaron en el simulador de VRChat con un solo jugador. Todos los detalles, también de lo que falla, están en los [resultados](RESULTS.md) (en inglés).
 
 ## Qué no funciona
 
 - Los shaders planos en 2D siguen siendo planos. Se rechazan con un mensaje.
-- Todavía no se admiten shaders con varias pasadas, texturas o sonido.
-- No se reconocen los shaders que avanzan con números sueltos en lugar de vectores.
+- No se admiten shaders con varias pasadas, ni sonido, vídeo o ratón.
+- La cámara no se encuentra en todos los shaders. Puedes colocarla a mano, salvo si el shader avanza con números sueltos en lugar de vectores.
+- Un shader pesado sigue siendo pesado. Mídelo en la ventana antes de construir un mundo a su alrededor.
 
 ## Hoja de ruta
 
 Una casilla se marca cuando está hecha y probada.
 
-- [ ] **Cámara**
+- [x] **Cámara**
   - [x] Analizador de GLSL con tipos y errores que indican la línea
   - [x] Encontrar el rayo de la cámara y poner otro en su lugar
   - [x] Leer la posición, la dirección y el campo de visión de la cámara del propio shader
   - [x] Profundidad a lo largo del rayo
   - [x] Rechazar los shaders planos
   - [x] Prueba con 20 shaders elegidos sin ver su código: 14 funcionan, 11 con profundidad
-  - [ ] Colocar la cámara a mano cuando no se encuentra
-  - [ ] Horizonte nivelado y, con cámaras en movimiento, elegir entre ir con ellas o quedarse quieto
-  - [ ] Dejar fuera de la VR los efectos fijos a la pantalla, como el viñeteado
-- [ ] **Conversión a HLSL**
+  - [x] Colocar la cámara a mano cuando no se encuentra
+  - [x] Horizonte nivelado y, con cámaras en movimiento, elegir entre ir con ellas o quedarse quieto
+  - [x] Dejar fuera de la VR los efectos fijos a la pantalla, como el viñeteado
+- [x] **Conversión a HLSL**
   - [x] 22 pruebas del lenguaje: matrices, structs, arrays, macros, bucles
   - [x] Prueba con 234 shaders nunca usados antes: 230 coinciden con el original
   - [x] Una puntuación de parecido con el original para cada resultado
-  - [ ] Texturas y cubemaps
+  - [x] Texturas, texturas 3D y cubemaps
+  - [x] Prueba con 73 shaders con texturas nunca usados antes: 73 coinciden con el original
 - [ ] **VR en Unity**
-  - [ ] Los dos ojos, en los dos modos de una sola pasada de Unity en PC y en multiview en un Quest autónomo
+  - [x] Los dos ojos, en los dos modos de una sola pasada de Unity en PC
   - [x] Búfer de profundidad, para que jugadores y objetos puedan estar delante y detrás de las cosas
-  - [ ] Espejos y la cámara de VRChat
-- [ ] **Ajustes**
-  - [ ] Los números, colores e interruptores del propio shader como controles deslizantes, selectores de color y casillas
-  - [ ] Tamaño del mundo, posición inicial, velocidad del tiempo y movimiento de la cámara
-  - [ ] Calidad por dispositivo: resolución, pasos, distancia de visión, antialiasing
-  - [ ] Calidad automática para los fps elegidos
-  - [ ] Panel de ajustes en el mundo, guardado por visitante
-  - [ ] Control desde Udon y animaciones, preajustes
+  - [x] Espejos
+  - [ ] Los dos ojos en un Quest autónomo
+  - [ ] La cámara de VRChat
+- [x] **Ajustes**
+  - [x] Los números, colores e interruptores del propio shader como controles deslizantes, selectores de color y casillas
+  - [x] Tamaño del mundo, posición inicial, velocidad del tiempo y movimiento de la cámara
+  - [x] Calidad para PC y Quest: resolución, pasos, distancia de visión
+  - [x] Calidad automática para los fps elegidos
+  - [x] Panel de ajustes en el mundo, guardado por visitante
+  - [x] Control desde Udon, preajustes
 - [ ] **Herramienta de Unity**
-  - [ ] Ventana para pegar un shader, con vista previa en vivo
-  - [ ] Aviso antes de subir el mundo cuando un shader es demasiado pesado
-  - [ ] Tiempo sincronizado y transformación entre shaders
-  - [ ] Autor y licencia guardados con cada shader
-- [ ] **1.0:** instalación desde el VRChat Creator Companion, documentación
+  - [x] Ventana para pegar un shader, con vista previa en vivo
+  - [x] Aviso antes de subir el mundo cuando un shader es demasiado pesado
+  - [x] Fundido entre shaders
+  - [x] Autor y licencia guardados con cada shader
+  - [ ] El mismo tiempo, shader y ajustes para todos
+- [ ] **1.0**
+  - [x] Lista para el VRChat Creator Companion
+  - [x] Documentación y una escena de demostración
 - [ ] **Después de la 1.0:** shaders con varias pasadas, una versión web
 
-## Pruébalo
+## Trabajar en el conversor
 
 Necesitas el SDK de .NET 9. Pon archivos `.glsl` en `corpus/my-shaders`:
 
