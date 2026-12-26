@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- What Unity 2022.3 can compile. No Unity references in here, so a website stays possible. -->
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <RootNamespace>WalkIn</RootNamespace>
+  </PropertyGroup>
+</Project>

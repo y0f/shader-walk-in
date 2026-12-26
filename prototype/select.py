@@ -9,7 +9,9 @@ Rules
 - At least 5 likes, so it is something a person would plausibly paste.
 - One shader per author, over both sets together.
 - Shaders with a mainVR function are kept apart, because they need no camera swap.
-- Order is random with a fixed seed. The first 20 are the gate set, the next 30 the dev set.
+- Order is random with a fixed seed. The first 20 are the gate set, the rest the dev set.
+- That left only 12 for the dev set, so it is filled up to 30 with shaders by authors
+  who are not in the gate set: any number of likes, at most 3 per author.
 - A shader is only replaced (by the next in the order) if its original does not draw
   or shows no 3D scene. Every replacement is written down in RESULTS.md.
 """
@@ -38,7 +40,15 @@ for d in order:
     if d['author'] not in authors:
         authors.add(d['author']); one.append(d)
 print(len(seen), 'shaders;', len(pool), 'open and single pass;', len(marched), 'marched;', len(one), 'authors;', len(vr), 'with mainVR')
-sets = {'gate': one[:20], 'dev': one[20:50], 'spare': one[50:60], 'vr': vr[:20]}
+gate, dev = one[:20], one[20:50]
+taken, count = {d['id'] for d in one}, collections.Counter(d['author'] for d in dev)
+more = sorted((d for d in pool if any(MARCHED.search(t) for t in d['tags']) and not flat(d) and not is_vr(d)
+               and d['id'] not in taken and d['author'] not in {g['author'] for g in gate}), key=lambda d: d['id'])
+random.Random(20261226).shuffle(more)
+for d in more:
+    if len(dev) < 30 and count[d['author']] < 3:
+        count[d['author']] += 1; dev.append(d)
+sets = {'gate': gate, 'dev': dev, 'vr': vr}
 index = []
 for name, items in sets.items():
     os.makedirs(os.path.join(out, name), exist_ok=True)
