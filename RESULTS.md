@@ -101,7 +101,7 @@ The generated shader is the swapped and converted shader on the inside of a box.
 - **Compiling:** all 26 compile for PC (one eye, instanced and side by side) and for Quest (multiview, on Vulkan and OpenGL ES). Shaders with a planted error in one of those are refused in that one only.
 - **Picture:** from the shader's own camera, 24 of 26 match the original by the rule of step 2. The other two, ldG3R3 and lsKXDW, already failed in step 1.
 - **Both eyes:** picture and depth of each eye equal those of a plain camera at the place of that eye, in both PC modes. The two eyes were set up by hand in the editor, without a headset.
-- **Depth:** on a ball and a floor whose distance is known exactly, half of the pixels are within 0.13 mm at about 2 m, and 99% within 0.8% of the distance.
+- **Depth:** on a ball and a floor whose distance is known exactly, half of the pixels up to 28 m away are within 0.13 mm, and 99% within 0.8% of their distance.
 - **Speed on a desktop graphics card**, two eyes of 2064 x 2208: 24 of 26 take less than 11 ms, which is 90 fps. The slowest takes 51 ms.
 - **Not tested:** a headset, a Quest (it only compiles), VRChat itself, mirrors, and the VRChat camera.
 - **Known limit:** a sky gets the depth of the last place the shader looked, not infinity. Objects behind that disappear.
