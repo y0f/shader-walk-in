@@ -20,7 +20,9 @@ namespace WalkIn
     /// </summary>
     public static class Hlsl
     {
-        public static string Convert(string glsl) => new Converter(Parser.Parse(glsl)).Run();
+        public static string Convert(string glsl) => Convert(glsl, null);
+        /// <summary>start: HLSL for the first value of a global variable, by its name. This is how a setting gets its value.</summary>
+        public static string Convert(string glsl, IDictionary<string, string> start) => new Converter(Parser.Parse(glsl), start).Run();
 
         // ---- what a converted shader needs in front of it ----
         const string PerSize = "#define WI_EACH(F) F(float,bool,uint) F(float2,bool2,uint2) F(float3,bool3,uint3) F(float4,bool4,uint4)\n";
@@ -202,7 +204,8 @@ namespace WalkIn
 
         // ---- the whole program ----
         readonly Program prog; readonly List<Func> order = new List<Func>(); readonly List<string> helpers = new List<string>(); List<string> lines = new List<string>(); bool blocks; int depth;
-        public Converter(Program p) { prog = p; }
+        readonly IDictionary<string, string> start;
+        public Converter(Program p, IDictionary<string, string> start) { prog = p; this.start = start ?? new Dictionary<string, string>(); }
 
         public string Run()
         {
@@ -232,6 +235,7 @@ namespace WalkIn
         void Global(Node v)
         {
             string name = names[v.Sym], left = (v.Sym.Const ? "static const " : "static ") + Declare(v.Type, name, v), init = Zero(v.Type, v);
+            string given; if (start.TryGetValue(v.Text, out given)) { Write("static " + Declare(v.Type, name, v) + " = " + given + ";"); return; }
             if (v.Kids.Count > 0)
             {
                 Want(v[0], v.Type); local = new HashSet<string>(); depth = 1;
