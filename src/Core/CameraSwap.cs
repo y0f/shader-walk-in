@@ -50,8 +50,7 @@ namespace WalkIn
 
         void Go()
         {
-            var main = prog.Find("mainImage"); if (main == null) throw new ShaderException(1, "there is no mainImage function");
-            if (main.Params.Count != 2) throw new ShaderException(prog.Tokens[main.From].Line, "mainImage must take fragColor and fragCoord");
+            var main = prog.Main;
             foreach (var f in prog.Funcs) writes[f] = GlobalWrites(f, new HashSet<Func>());
             FindPixelDependent(main); FindNormalized();
             Visit(main, new List<Node>());
@@ -341,14 +340,14 @@ namespace WalkIn
             // the ray is written out on the spot, so give it a name first
             var at = StatementAt(m, r.Level); string name = "wi_v" + temps++;
             string value = prog.Source(r.Expr); bool alone = at.Parent != null && at.Parent.Kind == K.Block;
-            if (r.Path != "") { replace[r.Expr.From] = name; Blank(r.Expr.From + 1, r.Expr.To); value = r.Expr.Type + " " + name + " = " + value; }
+            if (r.Path != "") { replace[r.Expr.From] = name; Blank(r.Expr.From + 1, r.Expr.To); Struct st; value = (prog.Structs.TryGetValue(r.Expr.Type, out st) ? st.Name : r.Expr.Type) + " " + name + " = " + value; }
             else { replace[r.Expr.From] = name; Blank(r.Expr.From + 1, r.Expr.To); value = "vec3 " + name + " = " + value; }
             string code = value + " ; " + call + " ( " + name + r.Path + " ) ; ";
             if (alone) Put(at.From, code); else Put(at.From, "{ " + code, at.To, " }");
             return prog.Source(r.Expr) + r.Path;
         }
 
-        Func FuncAt(Match m, int level) => level == m.Chain.Count ? m.Func : level == 0 ? prog.Find("mainImage") : m.Chain[level - 1].Target;
+        Func FuncAt(Match m, int level) => level == m.Chain.Count ? m.Func : level == 0 ? prog.Main : m.Chain[level - 1].Target;
 
         void Unlock(Sym s)
         {

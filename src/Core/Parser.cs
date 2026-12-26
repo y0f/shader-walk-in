@@ -1,5 +1,9 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
+using static WalkIn.Types;
 
 namespace WalkIn
 {
@@ -13,7 +17,7 @@ namespace WalkIn
 
     public sealed class Sym
     {
-        public string Name, Type; public bool Global, Const; public Func Owner; public int Param = -1; public string Dir = "in"; public Node Decl;
+        public string Name, Type; public bool Global, Const, IsStruct; public Func Owner; public int Param = -1; public string Dir = "in"; public Node Decl;
         public bool Out => Dir != "in";
         public override string ToString() => Type + " " + Name;
     }
@@ -21,7 +25,7 @@ namespace WalkIn
     /// <summary>A piece of the program. From and To are positions in the token list.</summary>
     public sealed class Node
     {
-        public K Kind; public string Text, Type; public int From, To; public List<Node> Kids = new List<Node>(); public Node Parent; public Sym Sym; public Func Target;
+        public K Kind; public string Text, Type; public int From, To, Height; public List<Node> Kids = new List<Node>(); public Node Parent; public Sym Sym; public Func Target;
         public Node this[int i] => Kids[i];
         public bool IsStatement => Kind >= K.Block && Kind != K.Var;
         public bool IsLoop => Kind == K.For || Kind == K.While || Kind == K.Do;
@@ -30,30 +34,38 @@ namespace WalkIn
 
     public sealed class Func { public string Name, Type; public List<Sym> Params = new List<Sym>(); public Node Body; public int From, To; }
 
-    public sealed class Struct { public string Name; public List<KeyValuePair<string, string>> Fields = new List<KeyValuePair<string, string>>(); }
+    /// <summary>Name is what the shader calls it. Program.Structs and every type use a name of its own, because two functions can both have a struct P.</summary>
+    public sealed class Struct { public string Name; public int From; public List<KeyValuePair<string, string>> Fields = new List<KeyValuePair<string, string>>(); }
 
     public sealed class Program
     {
         public List<Token> Tokens; public List<Func> Funcs = new List<Func>(); public List<Sym> Globals = new List<Sym>();
         public List<Node> GlobalDecls = new List<Node>(); public Dictionary<string, Struct> Structs = new Dictionary<string, Struct>();
-        public Func Find(string name) => Funcs.FirstOrDefault(f => f.Name == name && f.Body != null);
+        public readonly Constants Constants; public Program() { Constants = new Constants(Structs); }
+        /// <summary>The function that draws the picture. Other functions may be called mainImage as well, with other parameters.</summary>
+        public Func Main
+        {
+            get
+            {
+                var all = Funcs.Where(f => f.Name == "mainImage" && f.Body != null).ToList(); if (all.Count == 0) throw new ShaderException(1, "there is no mainImage function");
+                return all.FirstOrDefault(f => f.Type == "void" && f.Params.Count == 2 && f.Params[0].Type == "vec4" && f.Params[0].Out && f.Params[1].Type == "vec2") ?? throw new ShaderException(Tokens[all[0].From].Line, "mainImage must take (out vec4 fragColor, in vec2 fragCoord)");
+            }
+        }
         public string Source(Node n) => string.Join(" ", Tokens.Skip(n.From).Take(n.To - n.From).Select(t => t.Text));
     }
 
     /// <summary>Parses GLSL ES 3.00 and works out the type of every expression.</summary>
     public sealed class Parser
     {
-        static readonly HashSet<string> Basic = new HashSet<string>(("void bool int uint float vec2 vec3 vec4 ivec2 ivec3 ivec4 uvec2 uvec3 uvec4 bvec2 bvec3 bvec4 " +
-            "mat2 mat3 mat4 mat2x2 mat2x3 mat2x4 mat3x2 mat3x3 mat3x4 mat4x2 mat4x3 mat4x4 sampler2D sampler3D samplerCube sampler2DArray").Split(' '));
-        static readonly HashSet<string> Qualifiers = new HashSet<string>("const in out inout highp mediump lowp uniform varying attribute flat smooth centroid precise invariant".Split(' '));
+        static readonly HashSet<string> Qualifiers = new HashSet<string>("const in out inout highp mediump lowp uniform varying attribute flat smooth centroid invariant".Split(' '));
         static readonly Dictionary<string, string> Inputs = new Dictionary<string, string>
         {
             { "iResolution", "vec3" }, { "iTime", "float" }, { "iGlobalTime", "float" }, { "iTimeDelta", "float" }, { "iFrame", "int" }, { "iFrameRate", "float" }, { "iMouse", "vec4" }, { "iDate", "vec4" },
-            { "iSampleRate", "float" }, { "iChannelTime", "float[]" }, { "iChannelResolution", "vec3[]" }, { "gl_FragCoord", "vec4" }, { "gl_FragColor", "vec4" }, { "gl_FragDepth", "float" },
+            { "iSampleRate", "float" }, { "iChannelTime", "float[4]" }, { "iChannelResolution", "vec3[4]" }, { "gl_FragCoord", "vec4" }, { "gl_FragColor", "vec4" }, { "gl_FragDepth", "float" },
             { "iChannel0", "sampler2D" }, { "iChannel1", "sampler2D" }, { "iChannel2", "sampler2D" }, { "iChannel3", "sampler2D" }
         };
 
-        readonly List<Token> t; int p; readonly Program prog; readonly List<Dictionary<string, Sym>> scopes = new List<Dictionary<string, Sym>>(); Func current; readonly List<Node> calls = new List<Node>();
+        readonly List<Token> t; int p; readonly Program prog; readonly List<Dictionary<string, Sym>> scopes = new List<Dictionary<string, Sym>>(); Func current; readonly List<Node> calls = new List<Node>(); int nested;
 
         Parser(List<Token> tokens)
         {
@@ -79,19 +91,32 @@ namespace WalkIn
         ShaderException Bad(string what) => new ShaderException(t[p].Line, what);
         bool Is(string s) => t[p].Text == s && t[p].Kind != Tok.End;
         bool Eat(string s) { if (!Is(s)) return false; p++; return true; }
-        void Need(string s) { if (!Eat(s)) throw Bad("expected '" + s + "' but found '" + S + "'"); }
+        // a ; is missing where the previous part ends, not where the next one starts
+        void Need(string s) { if (!Eat(s)) throw new ShaderException(t[s == ";" && p > 0 ? p - 1 : p].Line, "expected '" + s + "' but found '" + S + "'"); }
         string Name() { if (t[p].Kind != Tok.Id) throw Bad("expected a name but found '" + S + "'"); return t[p++].Text; }
-        Node New(K kind, int from, params Node[] kids) => new Node { Kind = kind, From = from, To = p, Kids = kids.Where(k => k != null).ToList() };
-        void Add(Sym s) { scopes[scopes.Count - 1][s.Name] = s; }
+        Node New(K kind, int from, params Node[] kids)
+        {
+            var n = new Node { Kind = kind, From = from, To = p, Kids = kids.Where(k => k != null).ToList() }; foreach (var k in n.Kids) n.Height = Math.Max(n.Height, k.Height + 1);
+            return n.Height > MaxHeight ? throw new ShaderException(t[from].Line, "this is too long, split it up") : n;
+        }
+        // Everything here calls itself, and a program that runs out of stack cannot be saved. Browsers stop at a height of 256.
+        const int MaxNested = 200, MaxHeight = 400;
+        Node Nest(Func<Node> parse) { if (++nested > MaxNested) throw Bad("this is nested too deeply"); var n = parse(); nested--; return n; }
+        Node Scoped(Func<Node> parse) { scopes.Add(new Dictionary<string, Sym>()); var n = parse(); scopes.RemoveAt(scopes.Count - 1); return n; }
+        void Add(Sym s, int at)
+        {
+            var scope = scopes[scopes.Count - 1]; if (scope.ContainsKey(s.Name)) throw new ShaderException(t[at].Line, "'" + s.Name + "' is declared twice"); scope[s.Name] = s;
+        }
         Sym Look(string name) { for (int i = scopes.Count - 1; i >= 0; i--) { Sym s; if (scopes[i].TryGetValue(name, out s)) return s; } return null; }
-        bool IsType(int at) => t[at].Kind == Tok.Id && (Basic.Contains(t[at].Text) || prog.Structs.ContainsKey(t[at].Text) && !(Look(t[at].Text) != null));
+        bool IsType(int at) => t[at].Kind == Tok.Id && (Basic.Contains(t[at].Text) || StructOf(t[at].Text) != null);
+        string StructOf(string name) { var s = Look(name); return s != null && s.IsStruct ? s.Type : null; }
         bool StartsDecl()
         {
             if (t[p].Kind != Tok.Id) return false;
             if (Qualifiers.Contains(S) || S == "struct" || S == "precision") return true;
             if (!IsType(p)) return false;
             int q = p + 1; // "vec3 a", "float[3] a", but not "vec3(1)"
-            if (t[q].Text == "[") { while (t[q].Text != "]" && t[q].Kind != Tok.End) q++; q++; if (t[q].Text == "(") return false; }
+            while (t[q].Text == "[") { while (t[q].Text != "]" && t[q].Kind != Tok.End) q++; if (t[q].Kind != Tok.End) q++; }
             return t[q].Kind == Tok.Id;
         }
         static string Clean(string type)
@@ -107,59 +132,94 @@ namespace WalkIn
             {
                 if (Eat(";")) continue;
                 int from = p;
-                if (S == "precision") { while (!Eat(";")) p++; continue; }
+                if (S == "precision") { Precision(); continue; }
                 bool isConst; string dir, type = TypeSpec(out isConst, out dir);
                 if (Eat(";")) continue;
+                if (dir != "" && dir != "uniform") throw new ShaderException(t[from].Line, "'" + dir + "' does not belong here");
                 int nameAt = p; string name = Name();
                 if (Is("(")) { Function(from, type, name); continue; }
                 p = nameAt;
-                prog.GlobalDecls.Add(Declarators(from, type, isConst, true));
+                var d = Declarators(from, type, isConst, true, dir == "uniform");
+                if (d.Kids.Count > 0) prog.GlobalDecls.Add(d); else { t.RemoveRange(from, p - from); p = from; }
             }
         }
 
+        void Precision() { p = Math.Min(p + 3, t.Count - 1); Need(";"); }
+
         string TypeSpec(out bool isConst, out string dir)
         {
-            isConst = false; dir = "in";
+            isConst = false; dir = "";
             while (Qualifiers.Contains(S) || S == "layout")
             {
-                if (S == "layout") { while (!Eat(")")) p++; continue; }
+                if (S == "layout") { while (!Eat(")")) { if (t[p].Kind == Tok.End) throw Bad("a ( is never closed"); p++; } continue; }
                 if (S == "const") isConst = true;
-                if (S == "out" || S == "inout") dir = S;
+                if (S == "in" || S == "out" || S == "inout" || S == "uniform" || S == "varying" || S == "attribute") dir = S;
                 p++;
             }
             string type;
             if (Eat("struct"))
             {
-                type = t[p].Kind == Tok.Id ? Name() : "anonymous" + p;
-                var st = new Struct { Name = type }; Need("{");
+                int at = p; string name = t[p].Kind == Tok.Id ? Name() : "anonymous" + p; type = name;
+                for (int i = 2; prog.Structs.ContainsKey(type); i++) type = name + "_" + i;
+                var st = new Struct { Name = name, From = p - 1 }; Need("{");
                 while (!Eat("}"))
                 {
-                    bool c; string d, ft = TypeSpec(out c, out d);
-                    do { string n = Name(); st.Fields.Add(new KeyValuePair<string, string>(n, ft + ArraySuffix())); } while (Eat(","));
+                    if (Is("struct")) throw Bad("a struct cannot be declared inside another one"); bool c; string d, ft = TypeSpec(out c, out d);
+                    do { string n = Name(); if (st.Fields.Any(f => f.Key == n)) throw new ShaderException(t[p - 1].Line, "'" + n + "' is declared twice"); st.Fields.Add(new KeyValuePair<string, string>(n, Dims(ft, ArraySuffix()))); } while (Eat(","));
                     Need(";");
                 }
-                prog.Structs[type] = st;
+                prog.Structs[type] = st; Add(new Sym { Name = name, Type = type, IsStruct = true }, at);
             }
             else
             {
                 if (!IsType(p)) throw Bad("unknown type '" + S + "'");
-                type = Clean(t[p++].Text);
+                type = StructOf(S) ?? Clean(S); p++;
             }
             return type + ArraySuffix();
         }
 
-        string ArraySuffix() { string s = ""; while (Eat("[")) { if (!Is("]")) Expression(); Need("]"); s += "[]"; } return s; }
+        // "float[2] a[3]" is three times float[2], so the sizes behind the name come first. A size that is not a known number stays empty.
+        static string Dims(string type, string suffix) { int i = type.IndexOf('['); return i < 0 ? type + suffix : type.Substring(0, i) + suffix + type.Substring(i); }
+        string ArraySuffix()
+        {
+            string s = "";
+            while (Eat("["))
+            {
+                int at = p; var size = Is("]") ? null : Expression(); Need("]"); double? n = size == null ? null : prog.Constants.Value(size);
+                if (n != null && (size.Type != "int" && size.Type != "uint" || n < 1 || n > int.MaxValue)) throw new ShaderException(t[at].Line, "an array cannot have the size " + n.Value.ToString("G7", CultureInfo.InvariantCulture));
+                s += n == null ? "[]" : "[" + (int)n + "]";
+            }
+            return s;
+        }
 
-        Node Declarators(int from, string type, bool isConst, bool global)
+        static readonly Regex Float = new Regex("^([0-9]+\\.[0-9]*|\\.[0-9]+|[0-9]+(?=[eE]))([eE][+-]?[0-9]+)?[fF]?$"), Whole = new Regex("^(0[xX](?<16>[0-9a-fA-F]+)|(?<8>0[0-7]*)|(?<10>[1-9][0-9]*))[uU]?$");
+        /// <summary>The value and the type of a number, true or false.</summary>
+        public static double Number(string s, int line, out string type)
+        {
+            if (s == "true" || s == "false") { type = "bool"; return s == "true" ? 1 : 0; }
+            double v; type = "float"; if (Float.IsMatch(s)) return double.TryParse(s.TrimEnd('f', 'F'), NumberStyles.Float, CultureInfo.InvariantCulture, out v) ? (float)v : double.PositiveInfinity;
+            var m = Whole.Match(s); if (!m.Success) throw new ShaderException(line, "'" + s + "' is not a number");
+            type = s.EndsWith("u") || s.EndsWith("U") ? "uint" : "int"; v = 0;
+            foreach (int b in new[] { 8, 10, 16 }) foreach (char c in m.Groups[b.ToString()].Value) v = v * b + Uri.FromHex(c);
+            if (v > uint.MaxValue) throw new ShaderException(line, "'" + s + "' is too large"); return type == "int" ? unchecked((int)(uint)v) : v;
+        }
+
+        Node Declarators(int from, string type, bool isConst, bool global, bool uniform = false)
         {
             var d = New(K.Decl, from);
             do
             {
-                int at = p; string name = Name(); string full = type + ArraySuffix(); Node init = null;
+                int at = p; string name = Name(); string full = Dims(type, ArraySuffix()), input; Node init = null;
+                if (uniform && Inputs.TryGetValue(name, out input)) // shaders copied out of another tool declare the inputs themselves
+                {
+                    if (input != full) throw new ShaderException(t[at].Line, "'" + name + "' must be a " + input + ", not a " + full); continue;
+                }
                 if (Eat("=")) init = Initialiser();
+                if (init != null && full.Contains("[]") && init.Type != null && init.Type.Contains("[")) full = init.Type;
                 var v = New(K.Var, at, init); v.Text = name; v.Type = full;
                 v.Sym = new Sym { Name = name, Type = full, Global = global, Const = isConst, Owner = current, Decl = v };
-                Add(v.Sym); if (global) prog.Globals.Add(v.Sym);
+                if (isConst && init != null) prog.Constants.Values(init); // now, because a long row of constants that use each other would go deep later
+                Add(v.Sym, at); if (global) prog.Globals.Add(v.Sym);
                 d.Kids.Add(v);
             } while (Eat(","));
             Need(";"); d.To = p; return d;
@@ -169,41 +229,46 @@ namespace WalkIn
         {
             if (!Is("{")) return Assignment();
             int from = p++; var n = New(K.InitList, from);
-            while (!Eat("}")) { n.Kids.Add(Initialiser()); if (!Is("}")) Need(","); }
+            while (!Eat("}")) { n.Kids.Add(Nest(Initialiser)); if (!Is("}")) Need(","); }
             n.To = p; return n;
         }
 
         void Function(int from, string type, string name)
         {
             var f = new Func { Name = name, Type = type, From = from }; Need("(");
-            current = f; scopes.Add(new Dictionary<string, Sym>());
+            current = f; int nameAt = p - 2; scopes.Add(new Dictionary<string, Sym>());
             if (Is("void") && t[p + 1].Text == ")") p++;
             while (!Eat(")"))
             {
-                bool c; string dir, pt = TypeSpec(out c, out dir); string pn = t[p].Kind == Tok.Id ? Name() : "";
-                pt += ArraySuffix();
-                var s = new Sym { Name = pn, Type = pt, Const = c, Dir = dir, Owner = f, Param = f.Params.Count };
-                f.Params.Add(s); if (pn != "") Add(s);
+                bool c; string dir, pt = TypeSpec(out c, out dir); int at = p; string pn = t[p].Kind == Tok.Id ? Name() : "";
+                pt = Dims(pt, ArraySuffix());
+                var s = new Sym { Name = pn, Type = pt, Const = c, Dir = dir == "" ? "in" : dir, Owner = f, Param = f.Params.Count };
+                f.Params.Add(s); if (pn != "") Add(s, at);
                 if (!Is(")")) Need(",");
             }
             prog.Funcs.Add(f);
-            if (!Eat(";")) f.Body = Block();
+            if (!Eat(";"))
+            {
+                if (prog.Funcs.Any(o => o.Body != null && o.Name == name && o.Params.Select(q => q.Type).SequenceEqual(f.Params.Select(q => q.Type)))) throw new ShaderException(t[nameAt].Line, "'" + name + "' is written twice");
+                f.Body = Block();
+            }
             f.To = p; scopes.RemoveAt(scopes.Count - 1); current = null;
         }
 
         // ---- statements ----
         Node Block()
         {
-            int from = p; Need("{"); scopes.Add(new Dictionary<string, Sym>()); var b = New(K.Block, from);
-            while (!Eat("}")) { if (t[p].Kind == Tok.End) throw Bad("a { is never closed"); b.Kids.Add(Statement()); }
-            scopes.RemoveAt(scopes.Count - 1); b.To = p; return b;
+            int from = p; Need("{"); var b = New(K.Block, from);
+            Scoped(() => { while (!Eat("}")) { if (t[p].Kind == Tok.End) throw new ShaderException(t[from].Line, "this { is never closed"); b.Kids.Add(Nest(Statement)); } return b; });
+            b.To = p; return b;
         }
 
         Node Simple()
         {
             int from = p;
             if (Eat(";")) return New(K.Empty, from);
-            if (StartsDecl()) { bool c; string d, type = TypeSpec(out c, out d); if (Eat(";")) return New(K.Empty, from); return Declarators(from, type, c, false); }
+            if (S == "precision") { Precision(); return New(K.Empty, from); }
+            if (StartsDecl()) { bool c; string d, type = TypeSpec(out c, out d); if (d != "") throw new ShaderException(t[from].Line, "'" + d + "' does not belong here"); if (Eat(";")) return New(K.Empty, from); return Declarators(from, type, c, false); }
             var e = Expression(); Need(";"); return New(K.Expr, from, e);
         }
 
@@ -214,19 +279,18 @@ namespace WalkIn
             {
                 case "{": return Block();
                 case "if":
-                    p++; Need("("); a = Expression(); Need(")"); b = Statement(); c = Eat("else") ? Statement() : null; return New(K.If, from, a, b, c);
+                    p++; Need("("); a = Expression(); Need(")"); b = Nest(Body); c = Eat("else") ? Nest(Body) : null; return New(K.If, from, a, b, c);
                 case "for":
+                    return Scoped(() =>
                     {
-                        p++; Need("("); scopes.Add(new Dictionary<string, Sym>());
-                        a = Simple();
+                        p++; Need("("); a = Simple();
                         if (Is(";")) { b = New(K.Empty, p); } else b = Condition();
                         Need(";");
                         if (Is(")")) c = New(K.Empty, p); else c = Expression();
-                        Need(")"); var body = Statement(); scopes.RemoveAt(scopes.Count - 1);
-                        return New(K.For, from, a, b, c, body);
-                    }
-                case "while": p++; Need("("); a = Condition(); Need(")"); b = Statement(); return New(K.While, from, a, b);
-                case "do": p++; a = Statement(); Need("while"); Need("("); b = Expression(); Need(")"); Need(";"); return New(K.Do, from, a, b);
+                        Need(")"); return New(K.For, from, a, b, c, Nest(Statement));
+                    });
+                case "while": return Scoped(() => { p++; Need("("); a = Condition(); Need(")"); b = Nest(Statement); return New(K.While, from, a, b); });
+                case "do": p++; a = Nest(Body); Need("while"); Need("("); b = Expression(); Need(")"); Need(";"); return New(K.Do, from, a, b);
                 case "return": p++; a = Is(";") ? null : Expression(); Need(";"); return New(K.Return, from, a);
                 case "break": case "continue": case "discard": { string s = S; p++; Need(";"); var j = New(K.Jump, from); j.Text = s; return j; }
                 case "switch": p++; Need("("); a = Expression(); Need(")"); b = Block(); return New(K.Switch, from, a, b);
@@ -236,18 +300,20 @@ namespace WalkIn
             return Simple();
         }
 
+        Node Body() => Scoped(Statement);
+
         Node Condition()
         {
             if (!StartsDecl()) return Expression();
             int from = p; bool c; string d, type = TypeSpec(out c, out d); int at = p; string name = Name(); Need("=");
-            var v = New(K.Var, at, Assignment()); v.Text = name; v.Type = type; v.Sym = new Sym { Name = name, Type = type, Owner = current, Decl = v }; Add(v.Sym);
+            var v = New(K.Var, at, Assignment()); v.Text = name; v.Type = type; v.Sym = new Sym { Name = name, Type = type, Owner = current, Decl = v }; Add(v.Sym, at);
             return New(K.Decl, from, v);
         }
 
         // ---- expressions ----
         Node Expression()
         {
-            int from = p; var e = Assignment();
+            int from = p; var e = Nest(Assignment);
             if (!Is(",")) return e;
             var list = new List<Node> { e };
             while (Eat(",")) list.Add(Assignment());
@@ -260,14 +326,14 @@ namespace WalkIn
         {
             int from = p; var a = Ternary();
             if (!Assigns.Contains(S)) return a;
-            string op = S; p++; var b = Assignment(); var n = New(K.Assign, from, a, b); n.Text = op; n.Type = a.Type; return n;
+            string op = S; p++; var b = Nest(Assignment); var n = New(K.Assign, from, a, b); n.Text = op; n.Type = a.Type; return n;
         }
 
         Node Ternary()
         {
             int from = p; var a = Binary(0);
             if (!Eat("?")) return a;
-            var b = Expression(); Need(":"); var c = Assignment(); var n = New(K.Ternary, from, a, b, c); n.Type = b.Type; return n;
+            var b = Expression(); Need(":"); var c = Nest(Assignment); var n = New(K.Ternary, from, a, b, c); n.Type = b.Type; return n;
         }
 
         static readonly string[][] Levels =
@@ -276,27 +342,25 @@ namespace WalkIn
             new[] { "<", ">", "<=", ">=" }, new[] { "<<", ">>" }, new[] { "+", "-" }, new[] { "*", "/", "%" }
         };
 
-        Node Binary(int level)
+        // parses operators that bind at least as tightly as "lowest"
+        Node Binary(int lowest)
         {
-            if (level == Levels.Length) return Unary();
-            int from = p; var a = Binary(level + 1);
-            while (t[p].Kind == Tok.Op && Levels[level].Contains(S))
+            int from = p; var a = Unary();
+            while (true)
             {
+                int level = t[p].Kind == Tok.Op ? Array.FindIndex(Levels, l => l.Contains(S)) : -1; if (level < lowest) return a;
                 string op = S; p++; var b = Binary(level + 1); var n = New(K.Binary, from, a, b); n.Text = op;
                 n.Type = level < 3 || level == 6 || level == 7 ? "bool" : Mix(op, a.Type, b.Type); a = n;
             }
-            return a;
         }
 
-        static bool Mat(string s) => s != null && s.StartsWith("mat");
-        static bool Vec(string s) => s != null && s.Contains("vec");
         static string Mix(string op, string a, string b)
         {
             if (a == null || b == null) return a ?? b;
             if (op == "<<" || op == ">>") return a;
-            if (op == "*" && Mat(a) && Vec(b)) return "vec" + a[a.Length - 1];
-            if (op == "*" && Vec(a) && Mat(b)) return "vec" + b[3];
-            if (op == "*" && Mat(a) && Mat(b)) return Clean("mat" + b[3] + "x" + a[a.Length - 1]);
+            if (op == "*" && Mat(a) && Vec(b)) return "vec" + Rows(a);
+            if (op == "*" && Vec(a) && Mat(b)) return "vec" + Columns(b);
+            if (op == "*" && Mat(a) && Mat(b)) return Matrix(Columns(b), Rows(a));
             return Mat(a) || Vec(a) ? a : b;
         }
 
@@ -305,7 +369,7 @@ namespace WalkIn
             int from = p;
             if (t[p].Kind == Tok.Op && (S == "-" || S == "+" || S == "!" || S == "~" || S == "++" || S == "--"))
             {
-                string op = S; p++; var a = Unary(); var n = New(K.Unary, from, a); n.Text = op; n.Type = a.Type; return n;
+                string op = S; p++; var a = Nest(Unary); var n = New(K.Unary, from, a); n.Text = op; n.Type = a.Type; return n;
             }
             return Postfix();
         }
@@ -314,28 +378,26 @@ namespace WalkIn
         {
             int from = p; Node a;
             if (Eat("(")) { a = Expression(); Need(")"); var paren = New(K.Comma, from, a); paren.Text = "()"; paren.Type = a.Type; a = paren; }
-            else if (t[p].Kind == Tok.Num)
+            else if (t[p].Kind == Tok.Num || S == "true" || S == "false")
             {
-                string s = S; p++; a = New(K.Num, from); a.Text = s;
-                bool hex = s.StartsWith("0x") || s.StartsWith("0X");
-                a.Type = s.EndsWith("u") || s.EndsWith("U") ? "uint" : !hex && s.IndexOfAny(new[] { '.', 'e', 'E', 'f', 'F' }) >= 0 ? "float" : "int";
+                string s = S, type; Number(s, t[p].Line, out type); p++; a = New(K.Num, from); a.Text = s; a.Type = type;
             }
-            else if (S == "true" || S == "false") { string b = S; p++; a = New(K.Num, from); a.Text = b; a.Type = "bool"; }
             else
             {
-                string name = Name(); string ctor = Clean(name);
-                if (Is("[") && Basic.Contains(name) || Is("[") && prog.Structs.ContainsKey(name) && Look(name) == null) ctor += ArraySuffix();
+                string name = Name(), made = StructOf(name), type = made ?? Clean(name), ctor = type, dims = "";
+                if (Is("[") && (Basic.Contains(name) || made != null)) { dims = ArraySuffix(); ctor += dims; }
                 if (Eat("("))
                 {
                     var args = new List<Node>();
                     if (Is("void")) p++;
-                    while (!Eat(")")) { args.Add(Assignment()); if (!Is(")")) Need(","); }
+                    while (!Eat(")")) { args.Add(Nest(Assignment)); if (!Is(")")) Need(","); }
+                    if (dims.StartsWith("[]") && args.Count > 0) ctor = type + "[" + args.Count + "]" + (args[0].Type != null && args[0].Type.Contains("[") ? args[0].Type.Substring(args[0].Type.IndexOf('[')) : "");
                     a = New(K.Call, from, args.ToArray()); a.Text = ctor;
-                    a.Target = Resolve(name, args); if (a.Target != null) calls.Add(a); a.Type = a.Target != null ? a.Target.Type : CallType(ctor, args, from);
+                    a.Target = made != null ? null : Resolve(name, args); if (a.Target != null) calls.Add(a); a.Type = a.Target != null ? a.Target.Type : CallType(ctor, args, from);
                 }
                 else
                 {
-                    var s = Look(name); if (s == null) throw new ShaderException(t[from].Line, "'" + name + "' is not declared");
+                    var s = Look(name); if (s == null || made != null) throw new ShaderException(t[from].Line, "'" + name + (name.StartsWith("gl_") ? "' is not supported" : "' is not declared"));
                     a = New(K.Id, from); a.Text = name; a.Sym = s; a.Type = s.Type;
                 }
             }
@@ -344,27 +406,25 @@ namespace WalkIn
                 if (Eat("["))
                 {
                     var i = Expression(); Need("]"); var n = New(K.Index, from, a, i);
-                    string at = a.Type ?? ""; n.Type = at.EndsWith("[]") ? at.Substring(0, at.Length - 2) : Mat(at) ? "vec" + at[at.Length - 1] : Scalar(at); a = n;
+                    n.Type = IsArray(a.Type) ? Element(a.Type) : Mat(a.Type) ? "vec" + Rows(a.Type) : Vec(a.Type) ? Scalar(a.Type) : throw new ShaderException(t[from].Line, "[ ] does not work on " + (a.Type ?? "this")); a = n;
                 }
                 else if (Eat("."))
                 {
-                    string f = Name(); Struct st;
+                    int at = p; string f = Name(); Struct st;
                     if (f == "length" && Eat("(")) { Need(")"); var l = New(K.Member, from, a); l.Text = "length()"; l.Type = "int"; a = l; continue; }
                     var n = New(K.Member, from, a); n.Text = f;
                     if (a.Type != null && prog.Structs.TryGetValue(a.Type, out st))
                     {
-                        var hit = st.Fields.Where(x => x.Key == f).ToList(); if (hit.Count == 0) throw Bad("'" + a.Type + "' has no field '" + f + "'"); n.Type = hit[0].Value;
+                        var hit = st.Fields.Where(x => x.Key == f).ToList(); if (hit.Count == 0) throw new ShaderException(t[at].Line, "'" + a.Type + "' has no field '" + f + "'"); n.Type = hit[0].Value;
                     }
-                    else n.Type = f.Length == 1 ? Scalar(a.Type) : Sized(a.Type, f.Length);
+                    else if (Vec(a.Type)) n.Type = f.Length == 1 ? Scalar(a.Type) : Vector(Scalar(a.Type), f.Length);
+                    else throw new ShaderException(t[at].Line, "'" + (a.Type ?? "this") + "' has no part '" + f + "'");
                     a = n;
                 }
                 else if (t[p].Kind == Tok.Op && (S == "++" || S == "--")) { string op = S; p++; var n = New(K.Postfix, from, a); n.Text = op; n.Type = a.Type; a = n; }
                 else return a;
             }
         }
-
-        static string Scalar(string v) => v == null ? "float" : v[0] == 'i' ? "int" : v[0] == 'u' ? "uint" : v[0] == 'b' ? "bool" : "float";
-        static string Sized(string v, int n) { string s = Scalar(v); return (s == "int" ? "ivec" : s == "uint" ? "uvec" : s == "bool" ? "bvec" : "vec") + n; }
 
         Func Resolve(string name, List<Node> args)
         {
@@ -375,22 +435,26 @@ namespace WalkIn
         static readonly HashSet<string> ToFloat = new HashSet<string> { "length", "distance", "dot", "determinant" };
         string CallType(string name, List<Node> args, int at)
         {
-            if (Basic.Contains(name) || name.EndsWith("[]") || prog.Structs.ContainsKey(name)) return name;
+            if (Basic.Contains(name) || name.EndsWith("]") || prog.Structs.ContainsKey(name)) return name;
+            if (args.Count == 0 || args.Any(a => a.Type == null)) throw new ShaderException(t[at].Line, "function '" + name + "' does not exist, or takes other arguments");
             if (ToFloat.Contains(name)) return "float";
             if (name == "cross") return "vec3";
             if (name == "textureSize") return "ivec2";
             if (name.StartsWith("texture") || name == "texelFetch") return "vec4";
             if (name == "any" || name == "all") return "bool";
-            if (name == "transpose" && args.Count == 1 && args[0].Type != null && args[0].Type.Length == 6) return "mat" + args[0].Type[5] + "x" + args[0].Type[3];
-            string first = args.Count > 0 ? args[0].Type : null;
+            string first = args[0].Type; if (name == "transpose" && Mat(first)) return Matrix(Rows(first), Columns(first));
+            if (name == "isnan" || name == "isinf") return first == "float" ? "bool" : "b" + first;
+            if (name.StartsWith("pack")) return "uint";
+            if (name.StartsWith("unpack")) return "vec2";
+            if (name == "outerProduct" && args.Count == 2 && Vec(first) && Vec(args[1].Type)) return Matrix(Rows(args[1].Type), Rows(first));
             if (name == "floatBitsToInt") return first == "float" ? "int" : "i" + first;
             if (name == "floatBitsToUint") return first == "float" ? "uint" : "u" + first;
-            if (name == "intBitsToFloat" || name == "uintBitsToFloat") return first == "int" || first == "uint" ? "float" : first == null ? null : first.Substring(1);
+            if (name == "intBitsToFloat" || name == "uintBitsToFloat") return first == "int" || first == "uint" ? "float" : first.Substring(1);
             if (name == "lessThan" || name == "greaterThan" || name == "lessThanEqual" || name == "greaterThanEqual" || name == "equal" || name == "notEqual" || name == "not")
-                return first == null ? null : "bvec" + first[first.Length - 1];
+                return "bvec" + Rows(first);
             if (!Known.Contains(name)) throw new ShaderException(t[at].Line, "function '" + name + "' does not exist, or takes other arguments");
             foreach (var x in args) if (Vec(x.Type)) return x.Type;
-            return first == "int" && args.All(x => x.Type == "int") ? "int" : Mat(first) ? first : first ?? "float";
+            return first;
         }
 
         static readonly HashSet<string> Known = new HashSet<string>(("radians degrees sin cos tan asin acos atan sinh cosh tanh asinh acosh atanh pow exp log exp2 log2 sqrt inversesqrt abs sign floor trunc round roundEven ceil fract " +

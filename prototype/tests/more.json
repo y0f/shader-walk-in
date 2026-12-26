@@ -1,0 +1,602 @@
+[
+ {
+  "name": "more_matrix_nonsquare_product",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  mat2x3 m=mat2x3(1.+z,2.,3.,4.,5.,6.);\n  vec3 a=m*vec2(1.,10.);\n  vec2 b=vec3(1.,10.,100.)*m;\n  return distance(a,vec3(41.,52.,63.))<.01&&distance(b,vec2(321.,654.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_matrix_nonsquare_chain",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  mat3x2 a=mat3x2(1.+z,2.,3.,4.,5.,6.);\n  mat2x3 b=mat2x3(1.,0.,2.,0.,1.,3.);\n  mat2 c=a*b;\n  mat3 d=b*a;\n  mat4x2 e=a*mat4x3(1.,0.,0.,0.,1.,0.,0.,0.,1.,1.,1.,1.);\n  return distance(c[0],vec2(11.,14.))<.01&&distance(c[1],vec2(18.,22.))<.01\n    &&distance(d[1],vec3(3.,4.,18.))<.01&&distance(d*vec3(0.,0.,1.),vec3(5.,6.,28.))<.01&&distance(e[3],vec2(9.,12.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_matrix_nonsquare_transpose",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  mat2x3 m=mat2x3(1.+z,2.,3.,4.,5.,6.);\n  mat3x2 t=transpose(m);\n  mat2x4 q=mat2x4(1.,2.,3.,4.,5.,6.,7.,8.+z);\n  return distance(t[2],vec2(3.,6.))<.01&&distance(t*vec3(1.,0.,0.),vec2(1.,4.))<.01&&distance(transpose(q)[3],vec2(4.,8.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_matrix_column_part_write",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  mat3 m=mat3(1.+z,2.,3.,4.,5.,6.,7.,8.,9.);\n  m[1].zx=vec2(10.,20.);\n  m[2].y+=100.;\n  m[0][2]=30.;\n  m[0].xy*=2.;\n  return distance(m*vec3(1.,0.,0.),vec3(2.,4.,30.))<.01&&distance(m*vec3(0.,1.,0.),vec3(20.,5.,10.))<.01&&distance(m*vec3(0.,0.,1.),vec3(7.,108.,9.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_matrix_dynamic_column",
+  "glsl": "bool ok(){\n  int k=min(iFrame,0);\n  mat4 m=mat4(1.);\n  for(int i=0;i<4;i++)for(int j=0;j<4;j++)m[i+k][j]=float(i*4+j);\n  vec4 c=m[k+2];\n  m[k+1]=vec4(-1.);\n  float s=0.;\n  for(int i=0;i<4;i++)s+=m[i][k+3];\n  return distance(c,vec4(8.,9.,10.,11.))<.01&&abs(s-28.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_matrix_compound_assignment",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  mat2 a=mat2(1.+z,2.,3.,4.),b=mat2(0.,1.,2.,3.);\n  mat2 c=a;c*=b;\n  mat2 d=a;d+=b;\n  mat2 e=a;e*=2.;\n  mat2 f=a;f/=b+1.;\n  mat2 g=a;g-=1.;\n  return distance(c[0],vec2(3.,4.))<.01&&distance(c[1],vec2(11.,16.))<.01&&distance(d[1],vec2(5.,7.))<.01\n    &&distance(e[0],vec2(2.,4.))<.01&&distance(f[1],vec2(1.,1.))<.01&&distance(g[1],vec2(2.,3.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_matrix_componentwise",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  mat2 a=mat2(1.+z,2.,3.,4.),b=mat2(2.,4.,5.,8.);\n  mat2 p=matrixCompMult(a,b),q=b/a,n=-a,s=10.-a,t=1./b;\n  return distance(p[1],vec2(15.,32.))<.01&&distance(q[0],vec2(2.,2.))<.01&&distance(n[1],vec2(-3.,-4.))<.01\n    &&distance(s[0],vec2(9.,8.))<.01&&distance(t[1],vec2(.2,.125))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_matrix_from_matrix",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  mat4 m=mat4(1.+z,2.,3.,4.,5.,6.,7.,8.,9.,10.,11.,12.,13.,14.,15.,16.);\n  mat3 a=mat3(m);\n  mat2 b=mat2(a);\n  mat4 c=mat4(b);\n  mat3 d=mat3(mat2x4(1.,2.,3.,4.,5.,6.,7.,8.));\n  return distance(a[1],vec3(5.,6.,7.))<.01&&distance(b[1],vec2(5.,6.))<.01&&distance(c[0],vec4(1.,2.,0.,0.))<.01\n    &&distance(c[3],vec4(0.,0.,0.,1.))<.01&&distance(c[2],vec4(0.,0.,1.,0.))<.01&&distance(d[1],vec3(5.,6.,7.))<.01&&distance(d[2],vec3(0.,0.,1.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_matrix_from_scalar",
+  "glsl": "bool ok(){\n  float s=3.+min(iTime,0.);\n  mat3 m=mat3(s);\n  mat2x3 n=mat2x3(s);\n  mat2 i=mat2(1,0,0,1);\n  return distance(m*vec3(1.,2.,3.),vec3(3.,6.,9.))<.01&&distance(n*vec2(1.,1.),vec3(3.,3.,0.))<.01&&distance(i*vec2(4.,5.),vec2(4.,5.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_matrix_from_mixed_vectors",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  vec3 u=vec3(1.+z,2.,3.);\n  mat2 a=mat2(u,4.);\n  mat3 b=mat3(u.xy,3.,vec4(4.,5.,6.,7.),u.yz);\n  mat4x2 c=mat4x2(u,u,vec2(8.,9.));\n  return distance(a[1],vec2(3.,4.))<.01&&distance(b[1],vec3(4.,5.,6.))<.01&&distance(b[2],vec3(7.,2.,3.))<.01&&distance(c[2],vec2(2.,3.))<.01&&distance(c[3],vec2(8.,9.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_vector_from_matrix",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  mat2 m=mat2(1.+z,2.,3.,4.);\n  vec4 v=vec4(m);\n  vec4 w=vec4(m*m);\n  return distance(v,vec4(1.,2.,3.,4.))<.01&&distance(w,vec4(7.,10.,15.,22.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_matrix_equal",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  mat2 a=mat2(1.+z,2.,3.,4.),b=a;\n  bool same=a==b;\n  b[1][0]+=1.;\n  bool other=a!=b,wrong=a==b;\n  mat2x3 c=mat2x3(z),d=mat2x3(0.);\n  return same==true&&other==true&&wrong==false&&(c==d)==true;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_matrix_outer_product",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  mat2 a=outerProduct(vec2(1.+z,2.),vec2(3.,4.));\n  mat3x2 b=outerProduct(vec2(1.+z,2.),vec3(3.,4.,5.));\n  return distance(a[0],vec2(3.,6.))<.01&&distance(a*vec2(0.,1.),vec2(4.,8.))<.01&&distance(b[2],vec2(5.,10.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_matrix_inverse_large",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  mat3 a=mat3(2.+z,0.,0.,1.,3.,0.,4.,5.,6.);\n  mat4 b=mat4(1.,0.,0.,0.,0.,2.,0.,0.,1.,0.,4.,0.,5.,6.,7.,1.+z);\n  vec3 p=inverse(a)*vec3(7.,8.,6.);\n  vec4 q=inverse(b)*vec4(5.,6.,7.,1.);\n  vec4 w=vec4(1.,1.,1.,1.)*inverse(b);\n  return abs(determinant(a)-36.)<.01&&abs(determinant(b)-8.)<.01&&distance(p,vec3(1.,1.,1.))<.01&&distance(q,vec4(0.,0.,0.,1.))<.01&&distance(w,vec4(1.,.5,0.,-7.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_matrix_passed_inout",
+  "glsl": "void turn(inout mat2 m){m=m*mat2(0.,1.,-1.,0.);}\nvoid swap(inout vec2 c,out float e){e=c.x;c=c.yx;}\nbool ok(){\n  float z=min(iTime,0.);\n  mat2 m=mat2(1.+z,2.,3.,4.);\n  turn(m);\n  vec2 a=m*vec2(1.,0.);\n  float e;\n  swap(m[1],e);\n  mat3 n=mat3(0.);\n  swap(m[0],n[2][1]);\n  return distance(a,vec2(3.,4.))<.01&&distance(m[1],vec2(-2.,-1.))<.01&&abs(e+1.)<.01&&abs(n[2][1]-3.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_matrix_array_and_struct",
+  "glsl": "struct Part{mat3x2 m;mat2 r[2];};\nbool ok(){\n  float z=min(iTime,0.);\n  mat2 a[3];\n  for(int i=0;i<3;i++)a[i]=mat2(float(i),1.,2.,3.+z);\n  Part p;\n  p.m=mat3x2(1.,2.,3.,4.,5.,6.);\n  p.r[1]=a[2];\n  p.r[1][0].y=9.;\n  p.r[0]=a[1]*a[2];\n  vec2 v=a[2]*vec2(1.,10.);\n  return distance(v,vec2(22.,31.))<.01&&distance(p.m*vec3(0.,0.,1.),vec2(5.,6.))<.01&&distance(p.r[1][0],vec2(2.,9.))<.01&&distance(p.r[0][0],vec2(4.,5.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_short_circuit_side_effects",
+  "glsl": "int n=0;\nbool hit(bool r){n++;return r;}\nbool ok(){\n  bool f=iTime<0.;\n  bool a=f&&hit(true);\n  bool b=!f||hit(true);\n  int none=n;\n  bool c=!f&&hit(false);\n  bool d=f||hit(true);\n  return !a&&b&&!c&&d&&none==0&&n==2;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_short_circuit_loop_condition",
+  "glsl": "int n=0;\nbool next(){n++;return true;}\nbool ok(){\n  int stop=3+min(iFrame,0),i=0;\n  while(i<stop&&next())i++;\n  int j=0;\n  for(;j<stop+2&&next();j++)if(j==1)continue;\n  return i==3&&j==5&&n==8;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_ternary_side_effects",
+  "glsl": "float g=0.;\nfloat add(float x){g+=x;return g;}\nbool ok(){\n  bool f=iTime<0.;\n  float a=f?add(100.):add(1.);\n  float b=!f?5.:add(1000.);\n  int i=0,j=0;\n  int c=f?i++:j++;\n  return abs(a-1.)<.01&&abs(b-5.)<.01&&abs(g-1.)<.01&&i==0&&j==1&&c==0;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_ternary_types",
+  "glsl": "struct Hit{float t;vec3 c;};\nHit near(Hit a,Hit b){if(a.t<b.t)return a;return b;}\nbool ok(){\n  float z=min(iTime,0.);\n  Hit h=near(Hit(2.+z,vec3(1.)),Hit(1.,vec3(0.,1.,0.)));\n  mat2 m=z<0.?mat2(9.):mat2(1.,2.,3.,4.);\n  vec2 v=(z>-1.?vec3(1.,2.,3.):vec3(0.)).zy;\n  float q=z>0.?1.:z<0.?2.:3.;\n  return abs(h.t-1.)<.01&&abs(h.c.y-1.)<.01&&distance(m*vec2(0.,1.),vec2(3.,4.))<.01&&distance(v,vec2(3.,2.))<.01&&abs(q-3.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_logical_xor",
+  "glsl": "int n=0;\nbool hit(bool r){n++;return r;}\nbool ok(){\n  bool t=iTime>=0.;\n  bool a=t^^t,b=t^^!t,c=hit(t)^^hit(t)^^hit(t);\n  bool d=t||t^^t;\n  return a==false&&b==true&&c==true&&d==true&&n==3;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_arguments_left_to_right",
+  "glsl": "float seed=0.;\nfloat rnd(){seed+=1.;return seed;}\nfloat join(float a,float b,float c){return a*100.+b*10.+c;}\nbool ok(){\n  seed=min(iTime,0.);\n  float a=join(rnd(),rnd(),rnd());\n  vec3 v=vec3(rnd(),rnd(),rnd());\n  return abs(a-123.)<.01&&distance(v,vec3(4.,5.,6.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_seed_passed_inout",
+  "glsl": "float rnd(inout uint s){s=s*747796405u+2891336453u;return float(s>>24u);}\nbool ok(){\n  uint s=uint(min(iFrame,0))+1u;\n  vec2 a=vec2(rnd(s),rnd(s));\n  uint t=1u;\n  float x=rnd(t);\n  float y=rnd(t);\n  return s==t&&distance(a,vec2(x,y))<.01&&abs(x-y)>.5&&s==1098935943u;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_same_variable_in_and_inout",
+  "glsl": "float f(inout float a,float b){a+=10.;a+=b;return b;}\nfloat g(float b,inout float a){a*=3.;return a+b;}\nbool ok(){\n  float x=1.+min(iTime,0.);\n  float r=f(x,x);\n  float y=2.+min(iTime,0.);\n  float s=g(y,y);\n  return abs(x-12.)<.01&&abs(r-1.)<.01&&abs(y-6.)<.01&&abs(s-8.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_global_passed_inout",
+  "glsl": "float g=1.;\nfloat f(inout float a){a+=1.;float seen=g;g=50.;a+=1.;return seen;}\nbool ok(){\n  g=1.+min(iTime,0.);\n  float seen=f(g);\n  return abs(seen-1.)<.01&&abs(g-3.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_compound_index_once",
+  "glsl": "bool ok(){\n  float a[4]=float[4](1.,2.,3.,4.);\n  int i=min(iFrame,0);\n  a[i++]+=10.;\n  a[i++]*=5.;\n  vec2 p[2]=vec2[2](vec2(1.,2.),vec2(3.,4.));\n  int j=min(iFrame,0);\n  p[j++].yx+=vec2(10.,20.);\n  return i==2&&j==1&&abs(a[0]-11.)<.01&&abs(a[1]-10.)<.01&&abs(a[2]-3.)<.01&&distance(p[0],vec2(21.,12.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_assignment_as_value",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.),a,b,c;\n  a=b=c=2.+z;\n  float d=(a+=3.)*2.;\n  vec3 v;\n  v.x=v.z=b*2.;\n  v.y=(c-=.5,c*4.);\n  int i=min(iFrame,0),k=i++ +5,m=++i+5;\n  return abs(a-5.)<.01&&abs(d-10.)<.01&&distance(v,vec3(4.,6.,4.))<.01&&k==5&&m==7&&i==2;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_comma_operator",
+  "glsl": "float tick(inout float a){return a+=1.,a*10.;}\nbool ok(){\n  float a=min(iTime,0.),b=0.;\n  float r=tick(a);\n  int n=0;\n  for(int i=0,j=10;i<j;i++,j-=2)n+=j,b+=1.;\n  if(a+=1.,a>1.5)b+=100.;\n  return abs(r-10.)<.01&&n==28&&abs(b-104.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_increment_vectors",
+  "glsl": "bool ok(){\n  vec3 v=vec3(1.,2.,3.)+min(iTime,0.);\n  vec3 a=v++;\n  vec3 b=--v;\n  v.y++;\n  ivec2 i=ivec2(3,4)+min(iFrame,0);\n  i--;\n  float f=.5+min(iTime,0.);\n  float g=f--;\n  return distance(a,vec3(1.,2.,3.))<.01&&distance(b,vec3(1.,2.,3.))<.01&&abs(v.y-3.)<.01&&i==ivec2(2,3)&&abs(f+.5)<.01&&abs(g-.5)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_minus_minus",
+  "glsl": "#define LOW -2.\n#define NEG(x) -x\nbool ok(){\n  float a=5.+min(iTime,0.);\n  float b=a-LOW,c=a- -a,d=-NEG(a),e=1.-(-a);\n  int i=3+min(iFrame,0);\n  int j=7- --i;\n  int k=- -i;\n  return abs(b-7.)<.01&&abs(c-10.)<.01&&abs(d-5.)<.01&&abs(e-6.)<.01&&abs(a-5.)<.01&&j==5&&k==2;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_swizzle_write_overlap",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  vec4 v=vec4(1.+z,2.,3.,4.);\n  v.xyz=v.zxy;\n  vec4 w=vec4(1.+z,2.,3.,4.);\n  w.wx+=w.xw*10.;\n  vec4 u=vec4(1.+z,2.,3.,4.);\n  u.yz=mat2(1.,2.,3.,4.)*u.zy;\n  return distance(v,vec4(3.,1.,2.,4.))<.01&&distance(w,vec4(41.,2.,3.,14.))<.01&&distance(u,vec4(1.,9.,14.,4.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_swizzle_stpq_rgba",
+  "glsl": "bool ok(){\n  vec4 v=vec4(1.,2.,3.,4.)+min(iTime,0.);\n  vec2 a=v.pq;\n  vec3 b=v.bgr;\n  v.st=v.ba;\n  v.a=9.;\n  v.p*=2.;\n  return distance(a,vec2(3.,4.))<.01&&distance(b,vec3(3.,2.,1.))<.01&&distance(v,vec4(3.,4.,6.,9.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_swizzle_chain",
+  "glsl": "bool ok(){\n  vec4 v=vec4(1.,2.,3.,4.)+min(iTime,0.);\n  float a=v.wzyx.xy.y;\n  v.wzyx.xy=vec2(8.,9.);\n  float b=v.zyx[0];\n  vec2 c=(v+v).yy;\n  float d=vec3(5.,6.,7.).zyx.x;\n  return abs(a-3.)<.01&&distance(v,vec4(1.,2.,9.,8.))<.01&&abs(b-9.)<.01&&distance(c,vec2(4.))<.01&&abs(d-7.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_swizzle_inout_rotate",
+  "glsl": "void rot(inout vec2 p,float a){float c=cos(a),s=sin(a);p=mat2(c,s,-s,c)*p;}\nvoid both(inout vec2 a,inout vec2 b){vec2 t=a;a=b;b=t;}\nbool ok(){\n  vec3 p=vec3(1.+min(iTime,0.),2.,3.);\n  rot(p.zy,1.5707963);\n  vec4 q=vec4(1.,2.,3.,4.)+min(iTime,0.);\n  both(q.wx,q.yz);\n  vec2 a[2]=vec2[2](vec2(1.),vec2(5.,6.));\n  rot(a[min(iFrame,0)+1].yx,3.1415927);\n  return distance(p,vec3(1.,3.,-2.))<.01&&distance(q,vec4(3.,4.,1.,2.))<.01&&distance(a[1],vec2(-5.,-6.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_vector_constructor_mix",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  vec4 a=vec4(1,vec2(2.+z,3.),true);\n  vec3 b=vec3(ivec2(4,5),6u);\n  vec2 c=vec2(a);\n  vec3 d=vec3(bvec3(z<1.,z>1.,true));\n  ivec3 e=ivec3(vec3(1.9,-1.9,2.5)+z);\n  bvec2 f=bvec2(vec2(0.,-.5)+z);\n  bool g=bool(3+min(iFrame,0));\n  return distance(a,vec4(1.,2.,3.,1.))<.01&&distance(b,vec3(4.,5.,6.))<.01&&distance(c,vec2(1.,2.))<.01&&distance(d,vec3(1.,0.,1.))<.01\n    &&e==ivec3(1,-1,2)&&f==bvec2(false,true)&&g==true;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_mod_signs",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  vec3 a=mod(vec3(5.,-5.,-7.5)+z,-3.);\n  vec3 b=mod(vec3(-.5,-13.,4.)+z,vec3(1.,6.,2.5));\n  vec2 c=vec2(-1.,1.)+z;\n  c=mod(c+4.,8.)-4.;\n  return distance(a,vec3(-1.,-2.,-1.5))<.01&&distance(b,vec3(.5,5.,1.5))<.01&&distance(c,vec2(-1.,1.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_rounding",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  vec4 e=roundEven(vec4(.5,1.5,2.5,-2.5)+z);\n  vec2 t=trunc(vec2(-1.7,1.7)+z),r=round(vec2(-1.7,1.2)+z);\n  return distance(e,vec4(0.,2.,2.,-2.))<.01&&distance(t,vec2(-1.,1.))<.01&&distance(r,vec2(-2.,1.))<.01&&abs(floor(-.5+z)- -1.)<.01&&abs(fract(-1.25+z)-.75)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_integer_arithmetic",
+  "glsl": "bool ok(){\n  int k=min(iFrame,0);\n  int a=(7+k)/2,b=(-7+k)/2,c=(17+k)%5;\n  ivec2 d=(ivec2(9,14)+k)/ivec2(2,4),e=(ivec2(9,14)+k)%4;\n  int f=k+3;f/=2;f*=7;f%=4;\n  float g=float((5+k)/2)*2.;\n  return a==3&&b==-3&&c==2&&d==ivec2(4,3)&&e==ivec2(1,2)&&f==3&&abs(g-4.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_integer_shifts",
+  "glsl": "bool ok(){\n  int k=min(iFrame,0);\n  int a=(-16+k)>>2,b=(1+k)<<31;\n  uint c=(0xF0000000u+uint(k))>>28,d=uint(-16+k)>>28;\n  ivec2 e=(ivec2(-8,8)+k)>>1;\n  uvec2 f=(uvec2(1u,3u)+uint(k))<<uvec2(4u,1u);\n  int g=5+k;g<<=2;g|=1;g^=3;g&=~4;\n  return a==-4&&b<0&&c==15u&&d==15u&&e==ivec2(-4,4)&&f==uvec2(16u,6u)&&g==18;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_unsigned_wraparound",
+  "glsl": "bool ok(){\n  uint k=uint(min(iFrame,0));\n  uint a=k-1u,b=(k+4000000000u)+500000000u,c=(k+123456789u)*987654321u;\n  bool d=k+0x80000000u>1u;\n  uint e=(k+4294967295u)/2u,f=uint(int(k)-1),g=-(k+1u);\n  return a==0xffffffffu&&b==205032704u&&c==4227814277u&&d==true&&e==2147483647u&&f==a&&g==a&&abs(float(a)/4294967296.-1.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_hash_integer",
+  "glsl": "uint pcg(uint v){uint s=v*747796405u+2891336453u;uint w=((s>>((s>>28u)+4u))^s)*277803737u;return (w>>22u)^w;}\nint old(int n){n=(n<<13)^n;return (n*(n*n*15731+789221)+1376312589)&0x7fffffff;}\nuvec3 mixed(uvec3 x){const uint q=1103515245u;x=((x>>8u)^x.yzx)*q;x=((x>>8u)^x.yzx)*q;return x;}\nbool ok(){\n  int k=min(iFrame,0);\n  return pcg(uint(k)+42u)==1223963391u&&old(k+57)==854329141&&mixed(uvec3(1u,2u,3u)+uint(k))==uvec3(4130337343u,3064461582u,1384163588u);\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_float_bits",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  uint a=floatBitsToUint(1.+z);\n  int b=floatBitsToInt(-2.+z);\n  float c=uintBitsToFloat(0x40490fdbu+uint(z)),d=intBitsToFloat(-1077936128+int(z));\n  uvec2 e=floatBitsToUint(vec2(.5,-.5)+z);\n  return a==0x3f800000u&&b==-1073741824&&abs(c-3.14159)<.001&&abs(d+1.5)<.001&&e==uvec2(0x3f000000u,0xbf000000u);\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_pack_functions",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  uint a=packHalf2x16(vec2(1.,-2.)+z),b=packSnorm2x16(vec2(1.,-1.)+z),c=packUnorm2x16(vec2(1.,0.)+z);\n  vec2 d=unpackHalf2x16(0xC0003C00u+uint(z)),e=unpackSnorm2x16(0x80017FFFu+uint(z)),f=unpackUnorm2x16(0x80000000u+uint(z));\n  return a==0xC0003C00u&&b==0x80017FFFu&&c==0x0000FFFFu\n    &&distance(d,vec2(1.,-2.))<.001&&distance(e,vec2(1.,-1.))<.001&&distance(f,vec2(0.,.5))<.001;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_number_literals",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  float a=1.+z,b=.5,c=1e3,d=2.5E-1,e=1.f,f=.5e1;\n  uint g=0x1Fu,h=0XffU;\n  int i=0x7f,j=010;\n  return abs(a+b+c+d+e+f-1007.75)<.01&&g+h==286u&&i==127&&j+min(iFrame,0)==8&&0xffffffffu+uint(z)>5u;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_array_by_value",
+  "glsl": "float sum(float a[3]){a[0]=100.;return a[0]+a[1]+a[2];}\nvoid grow(inout float a[3]){for(int i=0;i<a.length();i++)a[i]*=2.;}\nbool ok(){\n  float a[3]=float[3](1.+min(iTime,0.),2.,3.);\n  float s=sum(a);\n  float keep=a[0];\n  float b[3]=a;\n  grow(a);\n  return abs(s-105.)<.01&&abs(keep-1.)<.01&&abs(b[2]-3.)<.01&&abs(a[2]-6.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_array_returned",
+  "glsl": "float[3] make(float x){return float[3](x,x*2.,x*3.);}\nvec2[2] pair(vec2 a){vec2 r[2];r[0]=a;r[1]=a.yx;return r;}\nbool ok(){\n  float z=min(iTime,0.);\n  float a[3];\n  a=make(2.+z);\n  float b=make(5.+z)[2];\n  vec2 p[2]=pair(vec2(1.+z,2.));\n  return abs(a[1]-4.)<.01&&abs(b-15.)<.01&&distance(p[1],vec2(2.,1.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_array_of_structs",
+  "glsl": "struct Ball{vec3 c;float r;};\nconst Ball balls[3]=Ball[3](Ball(vec3(1.,2.,3.),.5),Ball(vec3(4.,5.,6.),1.5),Ball(vec3(7.),2.5));\nbool ok(){\n  int k=min(iFrame,0);\n  float s=0.;\n  for(int i=0;i<balls.length();i++)s+=balls[i+k].r*balls[i].c.y;\n  Ball b[2];\n  b[k]=balls[k+1];\n  b[k].c.xz+=1.;\n  b[1]=b[0];\n  b[1].r=9.;\n  return abs(s-26.)<.01&&distance(b[0].c,vec3(5.,5.,7.))<.01&&abs(b[0].r-1.5)<.01&&abs(b[1].c.x-5.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_array_size_expression",
+  "glsl": "const int N=3;\nconst int M=N*2+1;\n#define COUNT (N-1)\nbool ok(){\n  float a[M];\n  int b[COUNT],c=5;\n  for(int i=0;i<M;i++)a[i]=float(i)+min(iTime,0.);\n  for(int i=0;i<COUNT;i++)b[i]=i+c;\n  const int L=a.length()+1;\n  int d[L];\n  d[L-1]=4+min(iFrame,0);\n  return a.length()==7&&b.length()==2&&d.length()==8&&abs(a[6]-6.)<.01&&b[1]==6&&d[7]==4;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_array_equal",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  float a[3]=float[3](1.+z,2.,3.),b[3]=a;\n  bool x=a==b;\n  b[2]+=1.;\n  bool y=a==b,w=a!=b;\n  return x==true&&y==false&&w==true;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_struct_nested",
+  "glsl": "struct Mat{vec3 col;float k;};\nstruct Hit{float t;Mat m;vec2 uv[2];};\nHit make(float t){return Hit(t,Mat(vec3(1.,2.,3.)*t,.5),vec2[2](vec2(1.),vec2(t,4.)));}\nvoid paint(inout Hit h){h.m.col.zx=vec2(8.,9.);h.uv[0]+=h.uv[1];}\nbool ok(){\n  Hit h=make(2.+min(iTime,0.)),g=h;\n  paint(h);\n  float a=make(3.+min(iTime,0.)).m.col.y;\n  return distance(h.m.col,vec3(9.,4.,8.))<.01&&distance(g.m.col,vec3(2.,4.,6.))<.01&&distance(h.uv[0],vec2(3.,5.))<.01&&abs(a-6.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_struct_equal",
+  "glsl": "struct In{ivec2 a;bool b;};\nstruct Out{In i;float f;vec3 v;};\nbool ok(){\n  float z=min(iTime,0.);\n  Out p=Out(In(ivec2(1,2),true),3.+z,vec3(4.)),q=p;\n  bool same=p==q;\n  q.i.a.y=5;\n  bool deep=p==q;\n  bool ctor=p.i==In(ivec2(1,2+int(z)),true);\n  return same==true&&deep==false&&(p!=q)==true&&ctor==true;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_struct_declared_with_variable",
+  "glsl": "struct Cam{vec3 p;float f,g;}cam;\nstruct{float a;vec2 b;}loose;\nvoid set(float z){cam=Cam(vec3(1.,2.,3.),4.+z,5.);loose.a=6.;loose.b=vec2(7.,8.+z);}\nbool ok(){\n  struct Local{int n;vec2 w;};\n  Local l=Local(3+min(iFrame,0),vec2(1.,2.));\n  set(min(iTime,0.));\n  l.w.y+=cam.g;\n  return abs(cam.f-4.)<.01&&abs(loose.a+loose.b.y-14.)<.01&&l.n==3&&abs(l.w.y-7.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_bvec_functions",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  vec3 a=vec3(1.+z,2.,3.);\n  bvec3 e=equal(a,vec3(1.,5.,3.)),n=not(e),g=greaterThanEqual(a,vec3(2.));\n  bvec2 m=notEqual(bvec2(true,z>1.),bvec2(false));\n  bool c=any(greaterThan(a.xy,vec2(1.5))),d=all(lessThanEqual(a,vec3(3.)));\n  return e==bvec3(true,false,true)&&n==bvec3(false,true,false)&&g==bvec3(false,true,true)&&m==bvec2(true,false)&&c==true&&d==true;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_mix_forms",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  vec3 a=vec3(1.+z,2.,3.),b=vec3(10.,20.,30.);\n  vec3 s=mix(a,b,bvec3(true,false,z<1.));\n  float f=mix(3.+z,4.,true);\n  vec3 g=mix(a,b,.5),h=mix(a,b,vec3(0.,1.,2.));\n  float o=mix(1.+z,2.,3.);\n  return distance(s,vec3(10.,2.,30.))<.01&&abs(f-4.)<.01&&distance(g,vec3(5.5,11.,16.5))<.01&&distance(h,vec3(1.,20.,57.))<.01&&abs(o-4.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_scalar_spreads_over_vector",
+  "glsl": "bool ok(){\n  vec3 v=vec3(-1.,.5,2.)+min(iTime,0.);\n  vec3 a=clamp(v,0.,1.),b=max(v,.75),c=step(.5,v),d=smoothstep(0.,1.,v),e=min(v,0.);\n  vec3 f=smoothstep(vec3(-3.,0.,1.),vec3(1.,1.,5.),v);\n  return distance(a,vec3(0.,.5,1.))<.01&&distance(b,vec3(.75,.75,2.))<.01&&distance(c,vec3(0.,1.,1.))<.01&&distance(d,vec3(0.,.5,1.))<.01&&distance(e,vec3(-1.,0.,0.))<.01&&distance(f,vec3(.5,.5,.15625))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_sign_is_float",
+  "glsl": "int kind(int x){return 1;}\nint kind(float x){return 2;}\nint kind(vec2 x){return 3;}\nint kind(ivec2 x){return 4;}\nbool ok(){\n  float x=-4.+min(iTime,0.);\n  vec3 s=sign(vec3(x,x+4.,7.));\n  float half2=sign(x)/2.;\n  return distance(s,vec3(-1.,0.,1.))<.01&&abs(half2+.5)<.01&&kind(sign(x))==2&&kind(sign(vec2(x)))==3&&kind(floor(x))==2&&kind(sign(int(x)))==1;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_refract_and_reflect",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  vec3 i=normalize(vec3(1.+z,-1.,0.)),n=vec3(0.,1.,0.);\n  vec3 a=refract(i,n,.5),b=refract(i,n,2.),c=reflect(i,n);\n  return distance(a,vec3(.35355,-.93541,0.))<.001&&distance(b,vec3(0.))<.001&&distance(c,vec3(.70711,.70711,0.))<.001;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_faceforward_at_right_angle",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  vec3 n=vec3(0.,2.,0.);\n  vec3 a=faceforward(n,vec3(0.,-3.+z,0.),n),b=faceforward(n,vec3(0.,3.+z,0.),n),c=faceforward(n,vec3(1.+z,0.,0.),n);\n  return distance(a,vec3(0.,2.,0.))<.01&&distance(b,vec3(0.,-2.,0.))<.01&&distance(c,vec3(0.,-2.,0.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_modf_and_out",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.),i;\n  vec2 w;\n  float f=modf(-2.75+z,i);\n  vec2 g=modf(vec2(1.25,-3.5)+z,w);\n  return abs(f+.75)<.01&&abs(i+2.)<.01&&distance(g,vec2(.25,-.5))<.01&&distance(w,vec2(1.,-3.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_hyperbolic",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  vec2 a=asinh(vec2(-1.5,2.)+z);\n  vec2 t=tanh(vec2(.5,-2.)+z);\n  return distance(a,vec2(-1.19476,1.44364))<.001&&abs(acosh(2.+z)-1.31696)<.001&&abs(atanh(.5+z)-.54931)<.001\n    &&distance(t,vec2(.46212,-.96403))<.001&&abs(sinh(1.+z)-1.1752)<.001&&abs(cosh(1.+z)-1.54308)<.001;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_isinf_and_isnan",
+  "glsl": "bool ok(){\n  float z=min(iTime,0.);\n  float big=uintBitsToFloat(0x7f800000u+uint(z));\n  bvec3 a=isinf(vec3(big,-big,1e30+z)),b=isnan(vec3(0.,1e30,-1.)+z);\n  return a==bvec3(true,true,false)&&b==bvec3(false)&&isinf(big)&&!isnan(3.+z);\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_derivative_direction",
+  "glsl": "bool ok(vec2 p){\n  float f=p.x*3.+p.y*5.;\n  vec2 g=dFdy(p*vec2(1.,2.)),h=dFdx(vec2(-p.x,p.y));\n  return abs(dFdx(f)-3.)<.01&&abs(dFdy(f)-5.)<.01&&abs(fwidth(p.x-p.y)-2.)<.01&&distance(g,vec2(0.,2.))<.01&&distance(h,vec2(-1.,0.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok(fragCoord)?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_names_hlsl_functions",
+  "glsl": "float mul(vec2 a,vec2 b){return a.x*b.x-a.y*b.y;}\nfloat frac(float x){return x+100.;}\nfloat ddx(float x){return x*2.;}\nvec2 sincos(float x){return vec2(x,-x);}\nfloat fmod(float a,float b){return a+b;}\nfloat log10(float x){return x-1.;}\nfloat rcp(float x){return x*x;}\nfloat clip(float x){return x+.5;}\nfloat atan2(float a,float b){return a-b;}\nfloat mad(float a,float b,float c){return a+b+c;}\nbool ok(){\n  float x=2.+min(iTime,0.);\n  return abs(mul(vec2(x,3.),vec2(4.,5.))+7.)<.01&&abs(frac(x)-102.)<.01&&abs(ddx(x)-4.)<.01&&abs(sincos(x).y+2.)<.01&&abs(fmod(x,3.)-5.)<.01\n    &&abs(log10(x)-1.)<.01&&abs(rcp(x)-4.)<.01&&abs(clip(x)-2.5)<.01&&abs(atan2(x,1.)-1.)<.01&&abs(mad(x,3.,4.)-9.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_names_hlsl_keywords",
+  "glsl": "struct Buffer{float point;vec3 linear;};\nfloat vector(float register,float string){return register-string;}\nfloat triangle(float compile){return abs(fract(compile)-.5);}\nbool ok(){\n  float z=min(iTime,0.);\n  Buffer cbuffer=Buffer(1.+z,vec3(2.));\n  float line=3.,pass=4.,technique=5.,Pass=6.,Technique=7.,matrix=8.,Texture=9.,auto=10.,char=11.,dword=12.,nointerpolation=13.,shared=14.,groupshared=15.,snorm=16.,unorm=17.,float3=18.,new=19.,operator=20.;\n  cbuffer.linear.y+=line+pass+technique+Pass+Technique+matrix+Texture+auto+char+dword;\n  return abs(cbuffer.linear.y-77.)<.01&&abs(cbuffer.point-1.)<.01&&abs(vector(5.+z,2.)-3.)<.01&&abs(triangle(1.25+z)-.25)<.01&&abs(nointerpolation+shared+groupshared+snorm+unorm+float3+new+operator-132.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_names_of_builtin_functions",
+  "glsl": "float shade(float texture,float step){return texture*step;}\nbool ok(){\n  float z=min(iTime,0.);\n  vec3 normal=vec3(0.,1.,0.);\n  float length=length(normal*3.+z);\n  float mix=2.,sin=length+mix,dot=dot(normal,vec3(1.,5.,1.));\n  float texelFetch=4.;\n  return abs(sin-5.)<.01&&abs(dot-5.)<.01&&abs(shade(texelFetch,sin)-20.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_names_unity",
+  "glsl": "float _Time=1.;\nvec4 _ScreenParams=vec4(2.);\nconst float UNITY_PI=3.,UNITY_MATRIX_MVP=4.;\nfloat unity_ObjectToWorld(float x){return x*2.;}\nfloat Luminance(vec3 c){return c.x+c.y*10.;}\nstruct appdata_full{vec4 vertex;float v2f;};\nbool ok(){\n  float z=min(iTime,0.);\n  _Time+=1.+z;\n  _ScreenParams.y=9.;\n  appdata_full unity_DeltaTime=appdata_full(vec4(1.),7.+z);\n  float SHADER_API_D3D11=5.,_WorldSpaceCameraPos=6.;\n  return abs(_Time-2.)<.01&&abs(_ScreenParams.y-9.)<.01&&abs(UNITY_PI*UNITY_MATRIX_MVP-12.)<.01&&abs(unity_ObjectToWorld(3.+z)-6.)<.01\n    &&abs(Luminance(vec3(1.,2.,3.))-21.)<.01&&abs(unity_DeltaTime.v2f+SHADER_API_D3D11+_WorldSpaceCameraPos-18.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_shadow_initialised_from_outer",
+  "glsl": "float g=3.;\nbool ok(){\n  float x=2.+min(iTime,0.),r=0.;\n  {\n    float x=x+5.,y=x;\n    r=y;\n  }\n  float g=g*2.;\n  for(int i=0;i<2;i++){float x=x*10.;r+=x;}\n  return abs(r-47.)<.01&&abs(x-2.)<.01&&abs(g-6.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_shadow_loop_variable",
+  "glsl": "bool ok(){\n  float i=7.+min(iTime,0.),s=0.;\n  for(int i=0;i<3;i++){float s=float(i);s+=1.;}\n  for(float i=0.;i<1.;i+=.25)s+=i;\n  for(int j=0;j<2;j++){vec2 i=vec2(j);s+=i.y;}\n  for(uint i=0u,j=3u;i<j;i++)s+=float(j-i)*10.;\n  return abs(i-7.)<.01&&abs(s-62.5)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_shadow_function_and_type",
+  "glsl": "float wave(float wave){return wave*2.;}\nfloat bump(float x){return x+1.;}\nstruct S{float x;};\nbool ok(){\n  float z=min(iTime,0.);\n  float a=wave(3.+z);\n  float bump=bump(4.+z);\n  bump*=2.;\n  S S=S(5.+z);\n  return abs(a-6.)<.01&&abs(bump-10.)<.01&&abs(S.x-5.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_shadow_parameter_and_global",
+  "glsl": "float t=1.;\nvec2 p=vec2(5.);\nfloat read(){return t+p.x;}\nfloat f(float t,vec3 p){t+=10.;p.x=t;return p.x+read();}\nbool ok(){\n  float a=f(2.+min(iTime,0.),vec3(0.));\n  float b=0.;\n  if(a>0.){float t=40.;b=read()+t;}else b=t;\n  return abs(a-18.)<.01&&abs(b-46.)<.01&&abs(t-1.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_globals_from_constants",
+  "glsl": "const float PI=acos(-1.),TAU=PI*2.;\nconst vec3 sun=normalize(vec3(3.,0.,4.));\nconst vec2 e=vec2(.001,0.);\nvec3 light=sun*2.;\nfloat twice=TAU*2.+sun.x;\nconst int STEPS=int(TAU);\nbool ok(){\n  float z=min(iTime,0.);\n  light.y+=z+1.;\n  int n=0;\n  for(int i=0;i<STEPS;i++)n++;\n  return distance(light,vec3(1.2,1.,1.6))<.01&&abs(twice-13.16637)<.01&&n==6&&distance(e.yxy,vec3(0.,.001,0.))<.0001;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_overload_by_type",
+  "glsl": "float f(int x){return 1.;}\nfloat f(uint x){return 2.;}\nfloat f(float x){return 3.;}\nfloat f(bool x){return 4.;}\nfloat f(vec2 x){return 5.;}\nfloat f(vec4 x){return 6.;}\nfloat f(mat2 x){return 7.;}\nfloat f(ivec2 x){return 8.;}\nfloat f(float x,float y){return 9.;}\nbool ok(){\n  int k=min(iFrame,0);\n  return f(k)==1.&&f(1)==1.&&f(1u)==2.&&f(uint(k))==2.&&f(1.)==3.&&f(k<1)==4.&&f(vec2(k))==5.&&f(vec4(k))==6.&&f(mat2(k))==7.&&f(ivec2(k))==8.&&f(1.,2.)==9.&&f(vec4(k).xy)==5.&&f(mat2(k)[0])==5.;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_prototypes",
+  "glsl": "float later(vec3 p);\nvoid put(inout float a,in float);\nfloat early(float x){return later(vec3(x))+later(vec3(1.));}\nfloat later(vec3 q){float s=q.x;put(s,2.);return s;}\nvoid put(inout float a,float b){a=a*b+1.;}\nbool ok(){return abs(early(3.+min(iTime,0.))-10.)<.01;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_early_return",
+  "glsl": "float find(float x){\n  for(int i=0;i<20;i++){\n    if(x<float(i)){\n      if(i>10)return -1.;\n      return float(i);\n    }\n    for(int j=0;j<3;j++)if(x==float(i)+.5&&j==2)return 50.+float(j);\n  }\n  return 99.;\n}\nvoid clampTo(inout float x){if(x>1.){x=1.;return;}x*=2.;}\nbool ok(){\n  float z=min(iTime,0.),a=5.+z,b=.25+z;\n  clampTo(a);clampTo(b);\n  return abs(find(3.2+z)-4.)<.01&&abs(find(12.2+z)+1.)<.01&&abs(find(6.5+z)-52.)<.01&&abs(find(40.+z)-99.)<.01&&abs(a-1.)<.01&&abs(b-.5)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_out_left_unset",
+  "glsl": "bool sphere(vec3 o,vec3 d,out float t,out vec3 n){\n  float b=dot(o,d),h=b*b-dot(o,o)+1.;\n  if(h<0.)return false;\n  t=-b-sqrt(h);\n  n=o+d*t;\n  return true;\n}\nbool ok(){\n  float z=min(iTime,0.),t,u;\n  vec3 n,m;\n  bool a=sphere(vec3(0.,0.,-3.+z),vec3(0.,0.,1.),t,n),b=sphere(vec3(5.,0.,-3.+z),vec3(0.,0.,1.),u,m);\n  return a==true&&b==false&&abs(t-2.)<.01&&distance(n,vec3(0.,0.,-1.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_out_set_in_branches",
+  "glsl": "void pick(int i,out vec3 c,out float k){\n  if(i==0){c=vec3(1.,2.,3.);k=1.;}\n  else if(i==1){c.xy=vec2(4.,5.);c.z=6.;k=2.;}\n  else{c=vec3(0.);for(int j=0;j<3;j++)c[j]=float(j);k=c.z;k+=1.;}\n}\nbool ok(){\n  int q=min(iFrame,0);\n  vec3 a,b,c;float x,y,w;\n  pick(q,a,x);pick(q+1,b,y);pick(q+2,c,w);\n  return distance(a+b*10.+c*100.,vec3(41.,152.,263.))<.01&&abs(x+y*10.+w*100.-321.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_parameter_qualifiers",
+  "glsl": "precision highp float;\nprecision mediump int;\nhighp float scale(const in highp vec3 p,lowp float k,mediump vec2){return p.x*k;}\nfloat change(in vec3 p){p.x+=1.;return p.x;}\nconst highp float K=1234.5;\nbool ok(){\n  mediump float a=2.;\n  highp vec3 p=vec3(3.+min(iTime,0.));\n  const lowp int n=2;\n  float b=change(p);\n  return abs(scale(p,a,vec2(0.))-6.)<.01&&abs(b-4.)<.01&&abs(p.x-3.)<.01&&abs(K*float(n)-2469.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_call_result_parts",
+  "glsl": "vec3 col(float x){return vec3(x,x*2.,x*3.);}\nmat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}\nbool ok(){\n  float z=min(iTime,0.);\n  vec2 a=col(1.+z).zy;\n  float b=col(2.+z)[1],c=rot(1.5707963+z)[0][1];\n  vec2 d=rot(1.5707963+z)[1]*2.,e=vec2(1.,0.)*rot(1.5707963+z);\n  return distance(a,vec2(3.,2.))<.01&&abs(b-4.)<.01&&abs(c-1.)<.01&&distance(d,vec2(-2.,0.))<.01&&distance(e,vec2(0.,-1.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_switch_fallthrough",
+  "glsl": "int run(int i){\n  int r=0;\n  switch(i){\n    case 0:r+=1;\n    case 1:r+=10;break;\n    case 2:\n    case 3:r+=100;\n    default:r+=1000;\n    case -4:r+=10000;\n  }\n  return r;\n}\nbool ok(){\n  int k=min(iFrame,0);\n  return run(k)==11&&run(k+1)==10&&run(k+2)==11100&&run(k+3)==11100&&run(k-4)==10000&&run(k+9)==11000;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_switch_inner_loop",
+  "glsl": "bool ok(){\n  int a=0,n=4+min(iFrame,0);\n  for(int i=0;i<n;i++){\n    switch(i){\n      case 1:for(int j=0;j<3;j++){if(j==1)continue;a+=100;}break;\n      case 2:for(int j=0;j<9;j++){if(j==2)break;a+=1000;}\n      default:a+=1;\n    }\n    a+=10;\n  }\n  return a==2243;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_switch_return_and_nesting",
+  "glsl": "float run(uint u,int j){\n  float r=1.;\n  switch(u){\n    case 0u:switch(j){case 0:return 5.;case 1:r=2.;break;}r*=10.;break;\n    case 1u:{float r=7.;r+=1.;if(j>0)break;return r;}\n    case 2u:for(int i=0;i<9;i++){if(i==j)break;r+=1.;}r+=100.;break;\n  }\n  return r;\n}\nbool ok(){\n  int k=min(iFrame,0);uint u=uint(k);\n  return run(u,k)==5.&&run(u,k+1)==20.&&run(u,k+2)==10.&&run(u+1u,k)==8.&&run(u+1u,k+1)==1.&&run(u+2u,k+3)==104.&&run(u+7u,k)==1.;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_do_while_continue",
+  "glsl": "bool ok(){\n  int i=min(iFrame,0),s=0,n=0;\n  do{\n    i++;\n    if(i%2==0)continue;\n    s+=i;\n  }while(i<7);\n  do n++;while(iTime<0.);\n  int m=min(iFrame,0);\n  do{m+=10;if(m>25)break;}while(true);\n  return i==7&&s==16&&n==1&&m==30;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_loop_changing_bounds",
+  "glsl": "bool ok(){\n  int n=10+min(iFrame,0),c=0;\n  for(int i=0;i<n;i++){n--;c++;}\n  int d=0;\n  for(int i=0;i<10;i++){if(i==3)i+=4;d+=i;}\n  float t=0.;int s=0;\n  for(float x=1.+min(iTime,0.);x<100.;x*=2.){t+=x;s++;}\n  int e=0;\n  for(int i=4;i-->0;)e=e*10+i;\n  return n==5&&c==5&&d==27&&abs(t-127.)<.01&&s==7&&e==3210;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_macro_nested",
+  "glsl": "#define PI 3.\n#define TAU (2.*PI)\n#define SQ(x) ((x)*(x))\n#define LEN2(a,b) (SQ(a)+SQ(b))\n#define APPLY(f,x) f(x)\n#define rot(a) mat2(cos(a),sin(a),-sin(a),cos(a))\n#undef PI\n#define PI 3.14159265\nfloat half_(float x){return x*.5;}\nbool ok(){\n  float z=min(iTime,0.);\n  vec2 v=rot(PI*.5+z)*vec2(1.,0.);\n  return abs(LEN2(1.+2.,SQ(2.)+z)-25.)<.01&&abs(TAU-6.28319)<.01&&abs(APPLY(half_,APPLY(SQ,4.+z))-8.)<.01&&distance(v,vec2(0.,1.))<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_macro_without_arguments",
+  "glsl": "#define scale(x) ((x)*3.)\n#define GROUP (1.+2.)\n#define self self\nbool ok(){\n  float z=min(iTime,0.);\n  float scale=2.+z,self=5.;\n  float a=scale (scale),b=GROUP*2.;\n  return abs(a-6.)<.01&&abs(b-6.)<.01&&abs(self+scale-7.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_macro_statements",
+  "glsl": "#define LOOP(i,n) for(int i=0;i<n;i++)\n#define F float\n#define SWAP(T,a,b) {T t_=a;a=b;b=t_;}\n#define BLOB(d,p) d=min(d,\\\n  length(p)\\\n  -1.)   // the end\n#define END ;return\nbool ok(){\n  F a=1.+min(iTime,0.),b=2.,s=0.;\n  SWAP(F,a,b)\n  LOOP(i,3)LOOP(j,i+1)s+=a;\n  F d=9.;\n  BLOB(d,vec2(3.,\n    4.));\n  bool r=abs(a-2.)<.01&&abs(s-12.)<.01&&abs(d-4.)<.01 END r;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_macro_if_expressions",
+  "glsl": "#define A 3\n#define B\n#define MODE 2 // a comment\n#if defined(A)&&!defined(C)&&(A*2>5||A==0)\n#define X 1.\n#else\n#define X 2.\n#endif\n#if MODE==0\n#define Y 10.\n#elif MODE==1\n#define Y 20.\n#elif MODE==2\n#define Y 30.\n#else\n#define Y 40.\n#endif\n#if 0\nthis is not a shader\n#if 1\n#define Y 50.\n#endif\n#elif defined B\n#define Z 100.\n#endif\n#ifdef GL_ES\n#define W 1000.\n#else\n#define W 0.\n#endif\n#if (A<<2)-1==11 && A%2==1 && -A<0\n#define U 1e4\n#endif\nbool ok(){return abs(X+Y+Z+W+U+min(iTime,0.)-11131.)<.01;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_macro_if_hex",
+  "glsl": "#define FLAGS 0x12\n#if (FLAGS&0x10)!=0\n#define X 1.\n#else\n#define X 2.\n#endif\n#if (~FLAGS&1)==1\n#define Y 10.\n#else\n#define Y 20.\n#endif\nbool ok(){return abs(X+Y+min(iTime,0.)-11.)<.01;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_image_function_other_names",
+  "glsl": "void mainImage(out vec4 O,vec2 I){\n  vec2 keep=I;\n  I=(I*2.-iResolution.xy)/iResolution.y;\n  O=vec4(0.);\n  if(gl_FragCoord.x!=keep.x||gl_FragCoord.y!=keep.y)return;\n  vec2 back=(I*iResolution.y+iResolution.xy)*.5;\n  O.gb+=step(distance(back,gl_FragCoord.xy),.01);\n  if(keep.x<iResolution.x*.5){O.r=O.g;O.a=1.;return;}\n  O.xw=vec2(O.z,1.);\n}\n"
+ },
+ {
+  "name": "more_missing_final_return",
+  "glsl": "float f(int i){for(int j=0;j<10;j++)if(j==i)return float(j)*2.;}\nbool ok(){return abs(f(3+min(iFrame,0))-6.)<.01;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_switch_continue",
+  "glsl": "bool ok(){int a=0,n=4+min(iFrame,0);for(int i=0;i<n;i++){switch(i){case 1:continue;case 2:a+=100;break;default:a+=1;}a+=10;}return a==132;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_do_while_break_in_loop",
+  "glsl": "bool ok(){int m=min(iFrame,0);for(int i=0;i<2;i++){m++;do{m+=10;if(m>25)break;}while(true);}return m==42;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_index_once_times_matrix",
+  "glsl": "bool ok(){vec2 p[2]=vec2[2](vec2(1.,0.),vec2(0.,1.));int j=min(iFrame,0);p[j++]*=mat2(1.,2.,3.,4.);return j==1&&distance(p[0],vec2(1.,3.))<.01;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_return_from_nested_switch",
+  "glsl": "float run(int u,int j){float r=1.;switch(u){case 0:switch(j){case 0:return 5.;case 1:r=2.;break;}r*=10.;break;}return r;}\nbool ok(){int k=min(iFrame,0);return run(k,k)==5.;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_switch_in_switch",
+  "glsl": "int f(int u,int j){int r=1;switch(u){case 0:switch(j){case 0:return 5;}r*=10;break;case 1:r=3;break;}return r;}\nbool ok(){int k=min(iFrame,0);return f(k,k)==5&&f(k,k+1)==10&&f(k+1,k)==3;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_switch_default_with_break",
+  "glsl": "int f(int j){int r=j;for(int i=0;i<2;i++){switch(i%2){case 1:r+=10;switch(j%4){default:r+=100;if(j%3==0)r*=2;else{if(j%3==1)break;switch(i%3){case 2:r+=5;break;}r+=20;}r+=1;break;case 3:r=0;break;}r+=1000;break;}r+=7;}return r;}\nbool ok(){int k=min(iFrame,0);return f(k)==1242&&f(k+1)==1125&&f(k+2)==1147&&f(k+3)==1007;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_nested_switch_in_loop",
+  "glsl": "int f(int k){int s=0;for(int i=0;i<6;i++){switch(i%3){case 0:switch(i){case 0:s+=1;break;default:s+=10;}break;case 1:if(i==4+k)return s;s+=100;default:s+=1000;}}return -1;}\nbool ok(){return f(min(iFrame,0))==2111;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_return_from_loop_in_switch",
+  "glsl": "int f(int k){switch(k){case 0:for(int i=0;i<9;i++){if(i==4+k)return i;}return 50;case 1:return 1;}return 2;}\nbool ok(){int k=min(iFrame,0);return f(k)==4&&f(k+1)==1&&f(k+2)==2;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_return_from_short_loops",
+  "glsl": "int f(int j){int r=j;for(int a=0;a<5;a++){for(int b=0;b<3;b++){r=r*3+1+b;if(b%2==1)return r;}}return r;}\nint g(int j){int r=j;for(int a=0;a<5;a++){for(int b=0;b<1;b++){if(j%2==0)return r;}}if(r%3==1)return r;return r*3+5;}\nbool ok(){int k=min(iFrame,0);return f(k+2)==23&&g(k+4)==4&&g(k+1)==1&&g(k+5)==20;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_return_from_deep_loops",
+  "glsl": "int f(int j){int r=j;for(int a=0;a<2;a++){if(j%3==0){r=r*4+4;int b=0;while(b<4){b++;if(b%3==2)return r;}}else{for(int c=0;c<2;c++){if(r%4==3)break;int d=0;while(d<4){d++;if(d%2==1)return r;r+=2;}}if(r%2==1)return r;}r+=a;}return r*3+j;}\nbool ok(){int k=min(iFrame,0);return f(k)==4&&f(k+1)==1&&f(k+2)==2&&f(k+3)==16&&f(k+4)==4&&f(k+5)==5;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_hash_of_loop_counter",
+  "glsl": "float h(float n){return fract(sin(n)*43758.5453);}\nfloat a[8];\nbool ok(){for(int i=0;i<8;i++)a[i]=h(float(i)*14.);return abs(a[1]-h(14.))<.02&&abs(a[3]-h(42.))<.02&&abs(a[7]-h(98.))<.02;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_hash_of_float_counter",
+  "glsl": "float h(float n){return fract(sin(n)*43758.5453);}\nbool ok(){float s=0.;for(float i=1.;i<=3.;i+=1.)s+=h(i*12.9898);return abs(s-(h(12.9898)+h(25.9796)+h(38.9694)))<.05;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_short_loops",
+  "glsl": "bool ok(){int k=min(iFrame,0),a=0,b=0,c=0,d=0,e=0;\nfor(int i=0;i<8;i++){if(i==k+3)continue;if(i==k+6)break;a+=i;}\nfor(int i=7;i>=0;i-=2)b=b*10+i;\nfor(int i=5;i<2;i++)c++;\nfor(float x=1.;x>.05;x-=.25)d++;\nfor(int i=0;i<4;i++){int n=i;while(n>0){n--;e++;}}\nreturn a==12&&b==7531&&c==0&&d==4&&e==6;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_loop_counter_changed_inside",
+  "glsl": "bool ok(){int k=min(iFrame,0),n=0;for(int i=0;i<8;i++){n++;if(i==k+2)i+=3;}int m=0;for(int i=0,j=9;i<j;i++,j--)m+=j;return n==5&&m==35;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_loop_forms",
+  "glsl": "bool ok(){int k=min(iFrame,0),i=k+5,n=0;while(i-->0)n+=i;for(;;){if(++n>20)break;}int j=0;do n++;while(++j<3);for(int q;q<3;q++)n+=q;return n==27;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_array_filled_past_end",
+  "glsl": "bool ok(){float a[4];int n=0,k=min(iFrame,0);for(int i=0;i<12;i++)if(i%3==k){a[n]=float(i);n++;}float s=0.;for(int i=0;i<n;i++)if(i+1<n)s+=a[i+1]-a[i];return n==4&&s==9.;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_array_parameters",
+  "glsl": "void put(inout float a[3],float v){a[1]=v;a[2]+=v;}\nfloat sum(const in float a[3]){return a[0]+a[1]+a[2];}\nvoid twice(inout float x){x*=2.;}\nbool ok(){int k=min(iFrame,0);float a[3]=float[](1.,2.,3.),b[3];b=a;put(a,5.);twice(a[k]);twice(b[2]);return sum(a)==15.&&sum(b)==9.;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_matrix_column_inout",
+  "glsl": "void f(inout vec3 v){v=v.zxy;v.x+=1.;}\nbool ok(){int k=min(iFrame,0);mat3 m=mat3(1.,2.,3.,4.,5.,6.,7.,8.,9.);f(m[1]);f(m[k+2]);return m[1]==vec3(7.,4.,5.)&&m[2]==vec3(10.,7.,8.)&&m[0]==vec3(1.,2.,3.);}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_struct_with_array",
+  "glsl": "struct S{vec3 p[2];float w[3];};\nS make(float x){S s;s.p[0]=vec3(x);s.p[1]=vec3(x,0.,1.);for(int i=0;i<3;i++)s.w[i]=x*float(i);return s;}\nbool ok(){int k=min(iFrame,0);S a[2];a[0]=make(2.);a[1]=make(3.);S b=a[k+1];b.w[2]=7.;return a[1].w[2]==6.&&b.w[2]==7.&&b.p[k+1].z==1.&&a[k].p[0]==vec3(2.);}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_ternary_chain_calls",
+  "glsl": "float n=0.;\nfloat c(float x){n++;return x;}\nbool ok(){float k=float(min(iFrame,0));float a=k>1.?c(1.):k>=0.?c(2.):c(3.);vec2 v=k<1.?vec2(c(4.),c(5.)):vec2(c(6.));bool b=c(1.)>2.&&c(2.)>1.||c(3.)>2.;return a==2.&&v==vec2(4.,5.)&&b&&n==5.;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_discard_unreached",
+  "glsl": "void cut(float x){if(x<0.)discard;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){cut(fragCoord.x);bool b=fragCoord.x<0.&&(fragCoord.y>0.);if(b)discard;fragColor=vec4(1.);}"
+ },
+ {
+  "name": "more_struct_array_changing_index",
+  "glsl": "struct S{float w[40];vec3 v[40];};\nbool ok(){S s;int n=40+min(iFrame,0);for(int i=0;i<n;i++){s.w[i]=float(i);s.v[i].y=2.;s.v[i][i%3]+=1.;}return s.w[7]==7.&&s.w[39]==39.&&s.v[7]==vec3(0.,3.,0.)&&s.v[6]==vec3(1.,2.,0.);}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_swap_in_struct_array",
+  "glsl": "struct S{float w[8];};\nvoid swap(inout float a,inout float b){float t=a;a=b;b=t;}\nbool ok(){S s;for(int i=0;i<8;i++)s.w[i]=float((i*5)%8);for(int a=0;a<7;a++)for(int b=0;b<7-a;b++){int c=b+1+min(iFrame,0);if(s.w[b]>s.w[c])swap(s.w[b],s.w[c]);}for(int i=0;i<8;i++)if(s.w[i]!=float(i))return false;return true;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_constants_wrap_around",
+  "glsl": "const uint K=1103515245u*12345u;\nbool ok(){int a=1103515245*12345;uvec3 v=1u-uvec3(0u,1u,3u);return a==-740563387&&K==3554403909u&&2147483647+2==-2147483647&&max(0u,1u)-4294967294u==3u&&v==uvec3(1u,0u,4294967294u)&&~0u*3u==4294967293u&&(5u/7u)%4u==0u;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_struct_same_name_in_two_functions",
+  "glsl": "float first(float z){struct P{float a;float b;};P p=P(1.+z,2.);return p.a;}\nfloat second(float z){struct P{float b;float a;};P p=P(1.+z,2.);return p.a;}\nfloat third(float z){struct P{vec3 b;};P p[2]=P[2](P(vec3(4.+z)),P(vec3(5.)));return p[1].b.z;}\nbool ok(){float z=min(iTime,0.);return first(z)==1.&&second(z)==2.&&third(z)==5.;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_struct_hides_outer_name",
+  "glsl": "struct P{float a;float b;};\nfloat Q(float x){return x+1.;}\nbool ok(){\n  float z=min(iTime,0.),s=0.;\n  {struct P{float b;float a;};P p=P(1.+z,2.);s+=p.a;}\n  P q=P(1.+z,2.);s+=q.a;\n  s+=Q(1.+z);\n  struct Q{float c;};s+=Q(5.+z).c;\n  return s==10.;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_inout_argument_and_later_change",
+  "glsl": "float bump(inout float p){p+=1.;return p;}\nfloat shared_=1.;\nfloat touch(){shared_+=1.;return 3.;}\nvoid add(inout float x,float y){x+=y;}\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nfloat x=1.+z;add(x,bump(x));\nshared_=1.+z;add(shared_,touch());\nfloat a[3]=float[3](1.,2.,3.);int i=iz;add(a[i],float(i++)+5.);\nreturn x>2.5&&shared_>3.5&&i==1&&a[0]==6.&&a[1]==2.;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_out_index_changed_by_call",
+  "glsl": "int n=0;\nvoid put(out float x,float y){x=y;n++;}\nvoid next(out float x,inout int i){x=5.;i++;}\nvoid column(out vec2 c,inout int i){c=vec2(7.,8.);i++;}\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nvec3 v=vec3(0.);n=iz;put(v[n],3.);put(v[n],4.);\nvec3 w=vec3(0.);int i=iz;next(w[i],i);\nmat2 m=mat2(1.);int j=iz;column(m[j],j);\nreturn v==vec3(3.,4.,0.)&&w==vec3(5.,0.,0.)&&m[0]==vec2(7.,8.)&&m[1]==vec2(0.,1.);\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_index_that_changes_the_array",
+  "glsl": "int G[3];vec3 V;\nint fill(){G[0]=7;G[1]=8;return 1;}\nint turn(){V=vec3(4.,5.,6.);return 2;}\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nG[1]=iz;G[fill()]+=1;int a=G[1];G[1]=iz;int b=G[fill()];\nV=vec3(z);float c=V[turn()];\nint A[3]=int[3](1,2,3);int i=iz;int d=A[i++]+A[i++]*10;\nreturn a==9&&b==8&&c==6.&&d==21;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_assignment_changes_its_own_index",
+  "glsl": "bool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nint A[3]=int[3](1+iz,0,9);int r=(A[A[0]]=2);\nint B[3]=int[3](iz,5,6);int q=(B[B[0]]=1);\nivec2 v=ivec2(iz,5);int s=(v[v.x]=1);\nint x,y;int C[3]=int[3](iz,5,6);x=y=C[C[0]]=2;\nreturn r==2&&q==1&&s==1&&x==2&&y==2;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_loop_that_runs_once",
+  "glsl": "#define AA 1\nfloat inner(float x){for(int k=0;k<40;k++){x=x*.5+1.;if(x>9.)break;}return x;}\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nint A[4]=int[4](1,2,3,4);int i=0;while(i++<1){A[i&3]=i&7;}\nint B[4]=int[4](1,2,3,4);for(int k=0;k<1;k++){if(z>1.)break;B[(k+1)&3]=(k+1)&7;}\nint C[4]=int[4](1,2,3,4);for(int k=0;k<2;k++){if(z>1.)break;C[(k+1)&3]=(k+1)&7;}\nfloat h[4]=float[4](0.,0.,0.,0.);for(int m=0;m<AA;m++)for(int n=0;n<AA;n++){int k=m*AA+n+1;h[k&3]=inner(z)+float(k&7);}\nreturn A[1]==1&&B[1]==1&&C==int[4](1,1,2,4)&&abs(h[1]-3.)<.01;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_constant_float_to_whole",
+  "glsl": "const int N=int(.29*100.);const uint U=uint(.29*100.);const float FAR=.3,STEP=.1;\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nfloat a[30];a[29]=3.+z;a[28]=1.;float b[int(.29*100.)],c[int(FAR/STEP)];\nint r=0;switch(29+iz){case N:r=1;break;default:r=2;}\nreturn a[int(.29*100.)]==3.&&b.length()==29&&c.length()==3&&r==1&&U*4000000000u==(29u+uint(iz))*4000000000u&&int(16777217.)==16777216;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_constant_float_32_bits",
+  "glsl": "const float F=2.99999999;\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nreturn floor(.29*100.)==29.&&(1e8+1.)-1e8==0.&&16777216.+1.==16777216.&&.1+.2==.3&&1e38*10.*.01>1e38&&floor(F)==3.&&int(2.99999999999)==3;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_constant_whole_to_float",
+  "glsl": "bool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nreturn float(16777217)==16777216.&&float(4294967295u)==4294967296.&&vec2(ivec2(16777217))==vec2(16777216.);\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_constant_vectors_32_bits",
+  "glsl": "bool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nreturn vec2(.1)+vec2(.2)==vec2(.3)&&floor(vec2(.29,.57)*100.)==vec2(29.,57.)&&ivec2(vec2(.29,.57)*100.)==ivec2(29,57);\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_loop_over_pairs",
+  "glsl": "void swap(inout float x,inout float y){float t=x;x=y;y=t;}\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nfloat a[5]=float[5](5.,3.,4.+z,1.,2.);float s=0.;for(int i=0;i<5;i++)for(int j=i+1;j<5;j++)s+=a[i]*a[j];\nfor(int i=0;i<5;i++)for(int j=i+1;j<5;j++)if(a[i]>a[j])swap(a[i],a[j]);\nvec4 v=vec4(1.,2.,3.,4.+z);float t=0.;for(int i=0;i<4;i++)for(int j=i+1;j<4;j++)t+=v[i]*v[j];\nreturn s==85.&&a==float[5](1.,2.,3.,4.,5.)&&t==35.;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_return_from_loop_and_unused_result",
+  "glsl": "int add(inout int o,int b){o+=b;return o;}\nint f(int a,int b){for(int i=1;i<=5;i++){if(i>=a)return add(b,5);}add(a,2);return a;}\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nint a=int(gl_FragCoord.x)/12,b=int(gl_FragCoord.y)/12;return f(a,b)==(a<=5?b+5:a+2);\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_loop_limit_uses_counter",
+  "glsl": "bool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nfloat a[8];for(int i=0;i<8;i++)a[i]=1.+z;float s=0.;for(int i=0;i<8-i;i++)s+=a[i];return s==4.;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_dynamic_read_of_constant_matrix",
+  "glsl": "bool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nint a=int(gl_FragCoord.y);mat2x3 M=mat2x3(1.,2.,3.,4.,5.,1.5);vec3 N[2]=vec3[2](M[0],M[1]);\nfor(int i=0;i<3;i++){vec3 t=N[a&1];N[a&1]=t;}M[0]=N[0];M[1]=N[1];\nreturn M[a&1].z*10.==((a&1)==0?30.:15.);\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_steady_condition_in_loop",
+  "glsl": "bool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nbool c=gl_FragCoord.x>gl_FragCoord.y;float A=1.,B=1.,C=1.;int kind=int(gl_FragCoord.x)&1;\nfor(int i=0;i<5;i++){if(!c)A=0.;B=c?B:0.;switch(kind){case 1:C=0.;}}\nreturn (c?A==1.:A==0.)&&(c?B==1.:B==0.)&&(kind==1?C==0.:C==1.);\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_uniform_that_nothing_sets",
+  "glsl": "uniform float unset;\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nreturn unset==0.;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_line_and_file",
+  "glsl": "#define HERE __LINE__\n#if __LINE__ > 0 && __FILE__ == 0 && defined(__LINE__)\n#define X 1\n#else\n#define X 0\n#endif\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nint a=HERE,b=HERE;\nint c=HERE;\nreturn X==1&&a==b&&c==a+1&&__FILE__==0;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_if_does_not_look_behind",
+  "glsl": "#define ONE 1\n#if defined(NOPE) && NOPE > 1\n#define X 0\n#elif ONE || NOPE\n#define X 1\n#elif NOPE\n#define X 2\n#endif\n#if 0\n#if NOPE\n#else if NOPE\n#endif\n#nonsense 1.0.5 0x 089\n#endif\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nreturn X+iz==1;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_if_in_32_bits",
+  "glsl": "#if (-8 >> 1) != -4 && 2147483647+1 < 0 && 65536*65536 == 0 && 0xFFFFFFFF == -1 && ~0 == -1\n#define X 1\n#else\n#define X 0\n#endif\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nreturn X+iz==1;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_declaration_without_block",
+  "glsl": "bool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nfloat d=1.+z,e=d,f=d;if(d>0.)float d=5.;if(d<0.)e=2.;else float e=5.;do float f=5.;while(z>1.);\nbool b=true;int n=iz;while(bool b=n<3)n++;return d==1.&&e==1.&&f==1.&&b&&n==3;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_array_size_from_constants",
+  "glsl": "const int N=int(ceil(2.5));const ivec2 S=ivec2(3,4);const int A[2]=int[2](1,3);struct Q{vec2 a;int n;};const Q C=Q(vec2(1.),3);const bool B=true;\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nfloat a[int(sqrt(16.))],b[N],c[S.y],d[A[1]],e[C.n],f[B&&true?3:2],g[int(mod(7.,4.))+clamp(5,1,3)],h[true^^false?S.x:1];\nreturn a.length()==4&&b.length()==3&&c.length()==4&&d.length()==3&&e.length()==3&&f.length()==3&&g.length()==6&&h.length()==3;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_struct_named_mat",
+  "glsl": "struct mat{vec3 colour;};struct avec2{float x;};\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nmat m=mat(vec3(1.+z));avec2 v=avec2(2.);mat a[2]=mat[2](m,mat(vec3(3.)));return m.colour*2.==vec3(2.)&&v.x==2.&&a[1].colour.x==3.;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_joined_lines",
+  "glsl": "float ab\\\ncd=1.;\n#define DOUBLE\\\n(x) ((x)*2.)\n#define NEGATIVE/* no arguments */(-1.)\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nfloat x=1\\\n2.+z;x+\\\n=2.;return abcd==1.&&DOUBLE(x)==28.&&NEGATIVE==-1.;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_precise_is_a_name",
+  "glsl": "bool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nfloat precise=1.+z;precise*=2.;return precise==2.;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_struct_fields_point",
+  "glsl": "struct S{float point;float point_;float line;};\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nS s=S(1.+z,2.,3.);s.point+=4.;S t=s;return s.point==5.&&s.point_==2.&&s.line==3.&&s==t;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_names_of_types",
+  "glsl": "float min16float(float x){return x*2.;}float wi_array0(float x){return x*3.;}float[2] pair(float x){return float[2](x,x*.5);}\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nfloat fxgroup=1.+z,min10float=2.,dotclamped=3.;float DotClamped=4.;float q[2]=pair(wi_array0(fxgroup));return min16float(fxgroup)==2.&&q[0]==3.&&q[1]==1.5&&min10float+dotclamped+DotClamped==9.;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_modf_changing_index",
+  "glsl": "bool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nfloat a[3]=float[3](0.,0.,0.);int i=iz;float f=modf(2.5+z,a[i++]);vec2 v=vec2(z);int k=iz;float g=modf(3.25+z,v[k++]);return f==.5&&a[0]==2.&&i==1&&g==.25&&v==vec2(3.,0.)&&k==1;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_other_function_called_mainimage",
+  "glsl": "void mainImage(vec2 a,vec2 b,float c){}\nbool ok(){return true;}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_steady_condition_in_long_loop",
+  "glsl": "bool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nbool c=gl_FragCoord.x>gl_FragCoord.y;float A=1.,B=1.;\nfor(int i=0;i<99;i++){if(!c)A=0.;B=c?B:0.;}\nreturn (c?A==1.:A==0.)&&(c?B==1.:B==0.);\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_steady_condition_in_nested_loops",
+  "glsl": "bool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nbool c=gl_FragCoord.x>gl_FragCoord.y;float A=1.,B=1.;\nfor(int j=0;j<40;j++)for(int i=0;i<3;i++){if(!c)A=0.;if(i==1&&!c)B=0.;}\nreturn (c?A==1.:A==0.)&&(c?B==1.:B==0.);\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_steady_condition_around_another",
+  "glsl": "bool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nbool c=gl_FragCoord.x>gl_FragCoord.y;float A=1.,B=1.;\nint k=int(gl_FragCoord.x)&1;for(int j=0;j<40;j++)for(int i=0;i<3;i++){if(i==1||!c){if(k==1){if(!c)A=0.;}else B=c?B:0.;}}\nreturn (c||k==0?A==1.:A==0.)&&(c||k==1?B==1.:B==0.);\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_steady_condition_for_inout",
+  "glsl": "void f(bool c,inout float a){if(!c)a=0.;}\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nbool c=gl_FragCoord.x>gl_FragCoord.y;float A=1.;\nfor(int i=0;i<99;i++)f(c,A);\nreturn c?A==1.:A==0.;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_steady_condition_before_return",
+  "glsl": "float f(bool c,float a){if(!c)return 0.;return a;}\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nbool c=gl_FragCoord.x>gl_FragCoord.y;float A=1.;\nfor(int i=0;i<99;i++)A=f(c,A);\nreturn c?A==1.:A==0.;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_steady_condition_in_ternary",
+  "glsl": "float f(bool c,float a){return c?a:0.;}\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nbool c=gl_FragCoord.x>gl_FragCoord.y;float A=1.;\nfor(int i=0;i<99;i++)A=f(c,A);\nreturn c?A==1.:A==0.;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ },
+ {
+  "name": "more_steady_global_condition",
+  "glsl": "float G=1.;bool C;\nvoid f(){if(!C)G=0.;}\nbool ok(){\nfloat z=min(iTime,0.);int iz=int(z);\nbool c=gl_FragCoord.x>gl_FragCoord.y;float A=1.;\nC=c;for(int i=0;i<99;i++)f();\nA=G;return c?A==1.:A==0.;\n}\nvoid mainImage(out vec4 fragColor,in vec2 fragCoord){fragColor=vec4(vec3(ok()?1.:0.),1.);}\n"
+ }
+]
