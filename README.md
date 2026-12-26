@@ -11,14 +11,14 @@
 </p>
 
 <p align="center">
-  <a href="#how-it-works">How it works</a> · <a href="#results">Results</a> · <a href="#try-it">Try it</a>
+  <a href="#how-it-works">How it works</a> · <a href="#results">Results</a> · <a href="#roadmap">Roadmap</a> · <a href="#try-it">Try it</a>
 </p>
 
 ## What it will do
 
 You paste a 3D shader, for example from Shadertoy, into a window in Unity. The tool turns it into a place that you walk around in, in VR, together with others.
 
-**There is no Unity package yet.** What exists is the hardest part: finding the camera inside a shader and putting your head in its place.
+**There is no Unity package yet.** What works so far is finding the camera inside a shader and replacing it.
 
 ## How it works
 
@@ -38,6 +38,44 @@ The test draws on the processor.
 - Flat 2D shaders stay flat. They are refused with a message.
 - Shaders with several passes, textures or sound are not supported yet.
 - Shaders that march with separate numbers instead of vectors are not recognised.
+
+## Roadmap
+
+A box is ticked once it is built and tested.
+
+- [ ] **Camera**
+  - [x] GLSL parser with types, and errors that name the line
+  - [x] Find the camera ray and put another one in its place
+  - [x] Read the shader's own position, direction and field of view
+  - [x] Depth along the ray
+  - [x] Refuse flat shaders
+  - [x] Blind test on 20 shaders: 14 work, 11 with depth
+  - [ ] Set the camera by hand when it is not found
+  - [ ] Level horizon, and a choice for moving cameras: ride along or stand still
+  - [ ] Keep effects that are fixed to the screen, such as vignettes, out of VR
+- [ ] **Conversion to HLSL**
+  - [ ] 22 language tests: matrices, structs, arrays, macros, loops
+  - [ ] Every test shader that compiles as GLSL also compiles as HLSL
+  - [ ] A match score against the original for every result
+  - [ ] Textures and cubemaps
+- [ ] **VR in Unity**
+  - [ ] Both eyes, in both of Unity's single-pass modes on PC and in multiview on a standalone Quest
+  - [ ] Depth buffer, so that players and objects can be in front of and behind things
+  - [ ] Mirrors and the VRChat camera
+- [ ] **Settings**
+  - [ ] The shader's own numbers, colours and switches as sliders, colour pickers and checkboxes
+  - [ ] World size, start position, time speed and camera movement
+  - [ ] Quality per device: resolution, steps, view distance, antialiasing
+  - [ ] Automatic quality for a chosen frame rate
+  - [ ] Settings panel in the world, saved per visitor
+  - [ ] Control from Udon and animations, presets
+- [ ] **Unity tool**
+  - [ ] Window to paste a shader, with a live preview
+  - [ ] Warning before upload when a shader is too heavy
+  - [ ] Synced time, and morphing between shaders
+  - [ ] Author and licence kept with every shader
+- [ ] **1.0:** install through the VRChat Creator Companion, documentation
+- [ ] **After 1.0:** shaders with several passes, a web version
 
 ## Try it
 
