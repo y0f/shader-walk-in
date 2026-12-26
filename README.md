@@ -34,7 +34,7 @@ Tested on 20 openly licensed shaders, picked before anyone read their code: **th
 
 **Conversion to HLSL:** 230 of 234 shaders it had never been run on match the original picture. Three need textures, one falls just short.
 
-The test draws on the processor.
+These tests draw on the processor. **In Unity**, 24 of the 26 development shaders with a camera match the original, with the right picture and depth for each eye.
 
 ## What does not work
 
@@ -63,7 +63,7 @@ A box is ticked once it is built and tested.
   - [ ] Textures and cubemaps
 - [ ] **VR in Unity**
   - [ ] Both eyes, in both of Unity's single-pass modes on PC and in multiview on a standalone Quest
-  - [ ] Depth buffer, so that players and objects can be in front of and behind things
+  - [x] Depth buffer, so that players and objects can be in front of and behind things
   - [ ] Mirrors and the VRChat camera
 - [ ] **Settings**
   - [ ] The shader's own numbers, colours and switches as sliders, colour pickers and checkboxes

@@ -34,7 +34,7 @@ Probado con 20 shaders de licencia abierta, elegidos antes de leer su código: *
 
 **Conversión a HLSL:** 230 de 234 shaders con los que nunca se había ejecutado coinciden con la imagen original. Tres necesitan texturas y uno se queda justo por debajo.
 
-La prueba dibuja con el procesador.
+La prueba dibuja con el procesador. **En Unity**, 24 de los 26 shaders de desarrollo con cámara coinciden con el original, con la imagen y la profundidad correctas para cada ojo.
 
 ## Qué no funciona
 
@@ -63,7 +63,7 @@ Una casilla se marca cuando está hecha y probada.
   - [ ] Texturas y cubemaps
 - [ ] **VR en Unity**
   - [ ] Los dos ojos, en los dos modos de una sola pasada de Unity en PC y en multiview en un Quest autónomo
-  - [ ] Búfer de profundidad, para que jugadores y objetos puedan estar delante y detrás de las cosas
+  - [x] Búfer de profundidad, para que jugadores y objetos puedan estar delante y detrás de las cosas
   - [ ] Espejos y la cámara de VRChat
 - [ ] **Ajustes**
   - [ ] Los números, colores e interruptores del propio shader como controles deslizantes, selectores de color y casillas
