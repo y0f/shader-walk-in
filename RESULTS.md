@@ -72,3 +72,23 @@ Of the 195 shaders tagged 3D, 14 are refused, which was 9 before this change. Th
 - A shader counts only if its original compiles and draws in time.
 - **Blind set:** 255 of the 855 openly licensed shaders with one pass and no inputs, picked by a hash of their id and put away before the converter was written.
   The other 600 are for development. The first run over the blind set counts.
+
+## Outcome, 26 December 2026
+
+**230 of 234 match**, on shaders the converter had never been run on. This tests the conversion of the original shaders, without the camera swap.
+
+The blind set had a mistake: 21 of its 255 shaders were also in the sets of step 1, and most of those were used while building the converter.
+They are left out above. With them it is 251 of 255.
+
+| Shader | Result | Reason |
+|---|---|---|
+| [lsySD1](https://www.shadertoy.com/view/lsySD1) | 89.3%, just under the 90% | the two originals agree in only 87.0% |
+| [msKyDR](https://www.shadertoy.com/view/msKyDR) | refused | textures are not supported yet |
+| [MsXfD7](https://www.shadertoy.com/view/MsXfD7) | refused | textures are not supported yet |
+| [wtB3Rz](https://www.shadertoy.com/view/wtB3Rz) | refused | textures are not supported yet |
+
+- **Two originals:** every original was drawn twice in Chromium, with SwiftShader and with Direct3D on WARP. Matching one of them is enough. In 24 of the 234 they differ from each other.
+- **Weak matches:** 44 of the 230 are so plain that a single colour would match as well.
+- **Language tests:** all 22 pass, and so do 150 written later.
+- **Development set:** 596 of 598 match, the other two need textures. The converter was built on these.
+- **Not tested:** Unity, a real graphics card, a headset and speed.

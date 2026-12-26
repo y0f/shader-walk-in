@@ -18,7 +18,7 @@
 
 You paste a 3D shader, for example from Shadertoy, into a window in Unity. The tool turns it into a place that you walk around in, in VR, together with others.
 
-**There is no Unity package yet.** What works so far is finding the camera inside a shader and replacing it.
+**There is no Unity package yet.** What works so far is finding and replacing the camera inside a shader, and converting shaders to HLSL, the language Unity uses.
 
 ## How it works
 
@@ -26,10 +26,13 @@ You paste a 3D shader, for example from Shadertoy, into a window in Unity. The t
 2. It finds the first `origin + direction * distance` whose direction differs per pixel. That is the camera ray.
 3. It follows both parts back to where the shader's own camera ends, and puts a call there that records or replaces the ray.
 4. It records how far along the ray the shader last looked. That gives depth, so that other players can later stand in front of or behind things.
+5. It converts the shader to HLSL.
 
 ## Results
 
 Tested on 20 openly licensed shaders, picked before anyone read their code: **the camera swap worked in 14, and 11 of those also had correct depth.** Two more work after fixes made since. All details, also of what fails, are in the [results](RESULTS.md).
+
+**Conversion to HLSL:** 230 of 234 shaders it had never been run on match the original picture. Three need textures, one falls just short.
 
 The test draws on the processor.
 
@@ -54,9 +57,9 @@ A box is ticked once it is built and tested.
   - [ ] Level horizon, and a choice for moving cameras: ride along or stand still
   - [ ] Keep effects that are fixed to the screen, such as vignettes, out of VR
 - [ ] **Conversion to HLSL**
-  - [ ] 22 language tests: matrices, structs, arrays, macros, loops
-  - [ ] Every test shader that compiles as GLSL also compiles as HLSL
-  - [ ] A match score against the original for every result
+  - [x] 22 language tests: matrices, structs, arrays, macros, loops
+  - [x] Blind test on 234 shaders: 230 match the original
+  - [x] A match score against the original for every result
   - [ ] Textures and cubemaps
 - [ ] **VR in Unity**
   - [ ] Both eyes, in both of Unity's single-pass modes on PC and in multiview on a standalone Quest
@@ -83,6 +86,7 @@ You need the .NET 9 SDK. Put `.glsl` files in `corpus/my-shaders`:
 
 ```sh
 sh run.sh my-shaders    # writes the swapped shaders to out/my-shaders
+dotnet src/Cli/bin/Release/net9.0/walkin.dll hlsl corpus/my-shaders out/my-shaders-hlsl    # converts shaders to HLSL
 ```
 
 The pictures and measurements come from `prototype/render.mjs`. It needs Node.js and, for now, a fixed version of Playwright's headless Chromium on Windows. The test shaders are not included: `prototype/select.py` picks them from the files of [shadertoys-dataset](https://github.com/Vipitis/shadertoys-dataset).

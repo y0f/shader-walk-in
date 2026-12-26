@@ -18,7 +18,7 @@
 
 Pegas un shader 3D, por ejemplo de Shadertoy, en una ventana de Unity. La herramienta lo convierte en un lugar por el que te paseas en VR junto con otras personas.
 
-**Todavía no hay paquete para Unity.** Lo que funciona por ahora es encontrar la cámara dentro de un shader y sustituirla.
+**Todavía no hay paquete para Unity.** Lo que funciona por ahora es encontrar y sustituir la cámara dentro de un shader, y convertir shaders a HLSL, el lenguaje que usa Unity.
 
 ## Cómo funciona
 
@@ -26,10 +26,13 @@ Pegas un shader 3D, por ejemplo de Shadertoy, en una ventana de Unity. La herram
 2. Busca el primer `origin + direction * distance` cuya dirección cambia en cada píxel. Ese es el rayo de la cámara.
 3. Sigue el origen y la dirección hasta donde termina la cámara del propio shader, y pone ahí una llamada que registra o sustituye el rayo.
 4. Registra la última distancia del rayo que consultó el shader. Eso da la profundidad, para que más adelante otros jugadores puedan estar delante o detrás de las cosas.
+5. Convierte el shader a HLSL.
 
 ## Resultados
 
 Probado con 20 shaders de licencia abierta, elegidos antes de leer su código: **el cambio de cámara funcionó en 14, y 11 de ellos también tenían la profundidad correcta.** Otros dos funcionan tras correcciones posteriores. Todos los detalles, también de lo que falla, están en los [resultados](RESULTS.md) (en inglés).
+
+**Conversión a HLSL:** 230 de 234 shaders con los que nunca se había ejecutado coinciden con la imagen original. Tres necesitan texturas y uno se queda justo por debajo.
 
 La prueba dibuja con el procesador.
 
@@ -54,9 +57,9 @@ Una casilla se marca cuando está hecha y probada.
   - [ ] Horizonte nivelado y, con cámaras en movimiento, elegir entre ir con ellas o quedarse quieto
   - [ ] Dejar fuera de la VR los efectos fijos a la pantalla, como el viñeteado
 - [ ] **Conversión a HLSL**
-  - [ ] 22 pruebas del lenguaje: matrices, structs, arrays, macros, bucles
-  - [ ] Todo shader de prueba que compila en GLSL compila también en HLSL
-  - [ ] Una puntuación de parecido con el original para cada resultado
+  - [x] 22 pruebas del lenguaje: matrices, structs, arrays, macros, bucles
+  - [x] Prueba con 234 shaders nunca usados antes: 230 coinciden con el original
+  - [x] Una puntuación de parecido con el original para cada resultado
   - [ ] Texturas y cubemaps
 - [ ] **VR en Unity**
   - [ ] Los dos ojos, en los dos modos de una sola pasada de Unity en PC y en multiview en un Quest autónomo
@@ -83,6 +86,7 @@ Necesitas el SDK de .NET 9. Pon archivos `.glsl` en `corpus/my-shaders`:
 
 ```sh
 sh run.sh my-shaders    # guarda los shaders modificados en out/my-shaders
+dotnet src/Cli/bin/Release/net9.0/walkin.dll hlsl corpus/my-shaders out/my-shaders-hlsl    # convierte los shaders a HLSL
 ```
 
 Las imágenes y las mediciones salen de `prototype/render.mjs`. Necesita Node.js y, por ahora, una versión concreta del Chromium sin interfaz de Playwright en Windows. Los shaders de prueba no están incluidos: `prototype/select.py` los elige de los archivos de [shadertoys-dataset](https://github.com/Vipitis/shadertoys-dataset).
