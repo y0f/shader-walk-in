@@ -1,0 +1,7 @@
+{
+    "name": "ShaderWalkIn.Runtime",
+    "references": [ "UdonSharp.Runtime", "VRC.Udon", "VRC.Udon.Serialization.OdinSerializer" ],
+    "includePlatforms": [],
+    "overrideReferences": false,
+    "autoReferenced": true
+}

@@ -1,0 +1,7 @@
+{
+    "name": "ShaderWalkIn.Editor",
+    "references": [ "ShaderWalkIn.Runtime", "UdonSharp.Editor", "UdonSharp.Runtime", "VRC.Udon", "VRC.Udon.Editor", "VRC.Udon.Serialization.OdinSerializer", "VRC.SDKBase.Editor", "VRC.SDK3.Editor" ],
+    "includePlatforms": [ "Editor" ],
+    "overrideReferences": false,
+    "autoReferenced": true
+}
