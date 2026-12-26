@@ -5,4 +5,7 @@
     <LangVersion>9.0</LangVersion>
     <RootNamespace>WalkIn</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Packages/io.github.y0f.shader-walk-in/Editor/Core/*.cs" />
+  </ItemGroup>
 </Project>

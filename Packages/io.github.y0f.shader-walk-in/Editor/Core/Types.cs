@@ -21,8 +21,16 @@ namespace WalkIn
         /// <summary>How many numbers a scalar, a vector or a matrix holds.</summary>
         public static int Size(string t) => Vec(t) ? Rows(t) : Mat(t) ? Columns(t) * Rows(t) : 1;
 
-        public static string Element(string array) { int i = array.IndexOf('['), e = array.IndexOf(']'); return array.Substring(0, i) + array.Substring(e + 1); }
-        public static int Length(string array) { int i = array.IndexOf('['), e = array.IndexOf(']'); return e > i + 1 ? int.Parse(array.Substring(i + 1, e - i - 1)) : 0; }
+        public static string Element(string array)
+        {
+            int i = array.IndexOf('['), e = array.IndexOf(']');
+            return array.Substring(0, i) + array.Substring(e + 1);
+        }
+        public static int Length(string array)
+        {
+            int i = array.IndexOf('['), e = array.IndexOf(']');
+            return e > i + 1 ? int.Parse(array.Substring(i + 1, e - i - 1)) : 0;
+        }
         /// <summary>The place of x, y, z and w, or of their other names, in a vector.</summary>
         public static int Part(char c) => "xyzwrgbastpq".IndexOf(c) % 4;
     }

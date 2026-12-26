@@ -5,4 +5,7 @@
     <AssemblyName>check</AssemblyName>
     <RootNamespace>WalkIn</RootNamespace><Nullable>enable</Nullable><AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/WalkIn.Core.csproj" />
+  </ItemGroup>
 </Project>
