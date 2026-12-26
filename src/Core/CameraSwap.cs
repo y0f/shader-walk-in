@@ -53,7 +53,7 @@ namespace WalkIn
             var main = prog.Find("mainImage"); if (main == null) throw new ShaderException(1, "there is no mainImage function");
             if (main.Params.Count != 2) throw new ShaderException(prog.Tokens[main.From].Line, "mainImage must take fragColor and fragCoord");
             foreach (var f in prog.Funcs) writes[f] = GlobalWrites(f, new HashSet<Func>());
-            FindPixelDependent(main);
+            FindPixelDependent(main); FindNormalized();
             Visit(main, new List<Node>());
             var best = matches.OrderBy(Doubt).FirstOrDefault();
             if (best == null) throw new ShaderException(prog.Tokens[main.From].Line, "no camera ray found: nothing in this shader looks like 'origin + direction * distance'. It may be a flat shader.");
@@ -101,6 +101,32 @@ namespace WalkIn
             } while (pixel.Count != before);
         }
         readonly HashSet<Func> varying = new HashSet<Func>();
+
+        // ---- which values were normalized, or made from something that was ----
+        readonly HashSet<Sym> unit = new HashSet<Sym>(); readonly HashSet<Func> unitFuncs = new HashSet<Func>();
+        bool Unit(Node e) => e.All().Any(n => n.Kind == K.Id && n.Type != "float" && unit.Contains(n.Sym) || n.Kind == K.Call && (n.Target == null ? n.Text == "normalize" : unitFuncs.Contains(n.Target)));
+        void FindNormalized()
+        {
+            int before;
+            do
+            {
+                before = unit.Count + unitFuncs.Count;
+                foreach (var f in prog.Funcs.Where(x => x.Body != null))
+                    foreach (var n in f.Body.All())
+                    {
+                        if (n.Kind == K.Var && n.Kids.Count > 0 && n.Type != "float" && Unit(n[0])) unit.Add(n.Sym);
+                        if (n.Kind == K.Assign && n[1].Type != "float" && Unit(n[1])) { var s = Base(n[0]); if (s != null) unit.Add(s); }
+                        if (n.Kind == K.Return && n.Kids.Count > 0 && n[0].Type != "float" && Unit(n[0])) unitFuncs.Add(f);
+                        if (n.Kind != K.Call || n.Target == null) continue;
+                        for (int i = 0; i < n.Kids.Count; i++)
+                        {
+                            var q = n.Target.Params[i];
+                            if (q.Dir != "out" && n[i].Type != "float" && Unit(n[i])) unit.Add(q);
+                            if (q.Out && unit.Contains(q)) { var s = Base(n[i]); if (s != null) unit.Add(s); }
+                        }
+                    }
+            } while (unit.Count + unitFuncs.Count != before);
+        }
         bool Pixel(Node e) => e.All().Any(n => n.Kind == K.Id && (pixel.Contains(n.Sym) || n.Text == "gl_FragCoord") || n.Kind == K.Call && n.Target != null && varying.Contains(n.Target));
 
         static Node Bare(Node e) { while (e.Kind == K.Comma && e.Text == "()") e = e[0]; return e; }
@@ -159,6 +185,7 @@ namespace WalkIn
             else return false;
             m.Tier = Tier(m);
             if (m.Origin == null && m.Tier != 2) return false;
+            if (m.Tier == 3 && Colour(m)) return false;
             matches.Add(m); return true;
         }
 
@@ -167,7 +194,7 @@ namespace WalkIn
         {
             var v = n.Kids.Where(x => x.Type == "vec3").ToList();
             for (int i = 0; i + 1 < v.Count; i++)
-                if (!Pixel(v[i]) && Pixel(v[i + 1]) && IsPlace(Unwrap(v[i + 1])))
+                if (!Pixel(v[i]) && Pixel(v[i + 1]) && Unit(v[i + 1]) && IsPlace(Unwrap(v[i + 1])))
                 { matches.Add(new Match { Whole = n, Func = f, Chain = chain, Origin = Unwrap(v[i]), Direction = Unwrap(v[i + 1]), Scale = n, Tier = 4 }); return; }
         }
 
@@ -192,6 +219,16 @@ namespace WalkIn
         {
             n = Bare(n); if (n.Kind == K.Binary && n.Text == "*" && n.Type == "vec3" && (Plain(n[0]) || Plain(n[1]))) { Factors(n[0], list); Factors(n[1], list); } else list.Add(n);
         }
+
+        // "colour + glow * amount" has the same shape as a ray. What tells them apart outside a loop: a direction was normalized somewhere, and a ray is not added to itself.
+        bool Colour(Match m)
+        {
+            if (m.Step || !Unit(m.Direction)) return true;
+            var origin = Places(m.Origin); // by full name: ray.origin and ray.direction are two places
+            if (Places(m.Direction).Overlaps(origin)) return true;
+            var p = m.Whole.Parent; return p != null && p.Kind == K.Assign && origin.Contains(prog.Source(p[0]));
+        }
+        HashSet<string> Places(Node e) => new HashSet<string>(e.All().Where(x => x.Type != "float" && IsVariable(x) && !(x.Parent != null && x.Parent != e.Parent && IsVariable(x.Parent))).Select(prog.Source));
 
         // The eye is usually the same for every pixel; a ray that starts somewhere else per pixel is more often light travelling on from a surface.
         // Outside a loop, "a + b * t" can be any curve, so there a ray handed to a function is the better sign unless the direction is a variable.

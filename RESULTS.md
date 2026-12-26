@@ -52,3 +52,11 @@ With the two fixes it is 16 of 20. That number is not a blind test any more.
 The replacement is the next unseen shader in the order of `select.py` by an author who is in neither set.
 
 On the dev set, which the swap was tuned on, 21 of 30 pass by the numbers, 18 of those with depth. Two of the 30 are flat shaders.
+
+## Flat shaders, also 26 December 2026
+
+Run over the 855 openly licensed shaders in the data that have one pass and no inputs. All of them parse. 281 are tagged 2D. At first 54 of those were
+accepted as 3D, mostly because `colour + glow * amount` has the same shape as a ray. Outside a loop, a ray now needs a direction that was normalized,
+and must not be added to itself. That leaves 18, and the pictures show that most of those do draw a 3D scene.
+
+Of the 195 shaders tagged 3D, 14 are refused, which was 9 before this change. The verdicts on the gate and dev sets stayed the same.

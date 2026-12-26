@@ -293,6 +293,7 @@ namespace WalkIn
         static string Mix(string op, string a, string b)
         {
             if (a == null || b == null) return a ?? b;
+            if (op == "<<" || op == ">>") return a;
             if (op == "*" && Mat(a) && Vec(b)) return "vec" + a[a.Length - 1];
             if (op == "*" && Vec(a) && Mat(b)) return "vec" + b[3];
             if (op == "*" && Mat(a) && Mat(b)) return Clean("mat" + b[3] + "x" + a[a.Length - 1]);
