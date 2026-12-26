@@ -55,7 +55,7 @@ namespace WalkIn
             foreach (var f in prog.Funcs) writes[f] = GlobalWrites(f, new HashSet<Func>());
             FindPixelDependent(main);
             Visit(main, new List<Node>());
-            var best = matches.OrderBy(m => m.Tier).FirstOrDefault();
+            var best = matches.OrderBy(Doubt).FirstOrDefault();
             if (best == null) throw new ShaderException(prog.Tokens[main.From].Line, "no camera ray found: nothing in this shader looks like 'origin + direction * distance'. It may be a flat shader.");
             Line = prog.Tokens[best.Whole.From].Line;
             How = new[] { "", "step along a ray in a loop", "step along a ray in a loop without an origin", "point on a ray outside a loop", "origin and direction passed to a function" }[best.Tier];
@@ -193,6 +193,10 @@ namespace WalkIn
             n = Bare(n); if (n.Kind == K.Binary && n.Text == "*" && n.Type == "vec3" && (Plain(n[0]) || Plain(n[1]))) { Factors(n[0], list); Factors(n[1], list); } else list.Add(n);
         }
 
+        // The eye is usually the same for every pixel; a ray that starts somewhere else per pixel is more often light travelling on from a surface.
+        // Outside a loop, "a + b * t" can be any curve, so there a ray handed to a function is the better sign unless the direction is a variable.
+        double Doubt(Match m) => m.Tier + (m.Origin != null && !m.Step && Pixel(m.Origin) ? .5 : 0) + (m.Tier == 3 && !IsPlace(m.Direction) ? 1.2 : 0);
+
         static bool Plain(Node n) => n.Type == "float" || n.Type == "int";
 
         static Node LoopOf(Node n) { for (n = n.Parent; n != null; n = n.Parent) if (n.IsLoop) return n; return null; }
@@ -239,7 +243,7 @@ namespace WalkIn
                     if (b.Kind == K.Id && (init.Type == x.Type) && b.Sym.Decl != null | b.Sym.Param >= 0) { r.Expr = init; continue; }
                 }
                 // "vec3 oc = ro - center;" in a helper: the ray itself is the parameter it was made from
-                if (x.Sym.Param < 0 && r.Level > 0 && x.Sym.Decl != null && x.Sym.Decl.Kids.Count > 0 && !x.Sym.Global)
+                if (x.Sym.Param < 0 && r.Level > (direction ? 0 : dirLevel) && x.Sym.Decl != null && x.Sym.Decl.Kids.Count > 0 && !x.Sym.Global)
                 {
                     var from = x.Sym.Decl[0].All().Where(q => q.Kind == K.Id && q.Sym.Param >= 0 && q.Type == "vec3" && (!direction || pixel.Contains(q.Sym))).GroupBy(q => q.Sym).ToList();
                     if (from.Count == 1) { r.Expr = from[0].First(); continue; }
@@ -273,12 +277,12 @@ namespace WalkIn
         // Once the direction is final, a pixel dependent change of the origin moves along the ray, for example to a bounding sphere. That is no longer the camera.
         bool Moves(Node statement, Sym s) => statement.All().Any(n => n.Kind == K.Assign && Base(n[0]) == s && Pixel(n[1]) || n.Kind == K.Call && n.Target != null && Written(n).Contains(s) && Pixel(n));
 
-        Func dirFunc; int dirAt = -1;
+        Func dirFunc; int dirAt = -1, dirLevel;
 
         string Hook(Match m, Node part, bool direction)
         {
             string call = direction ? "wi_direction" : "wi_origin";
-            var r = Trace(m, part, direction);
+            var r = Trace(m, part, direction); if (direction) dirLevel = r.Level;
             if (r.Expr.Kind == K.Id && r.Expr.Sym.Name != "" && (r.Expr.Sym.Decl != null || r.Expr.Sym.Param >= 0))
             {
                 var s = r.Expr.Sym; string text = s.Name + r.Path; Unlock(s);

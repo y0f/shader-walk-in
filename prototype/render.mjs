@@ -105,7 +105,7 @@ async function one(r) {
     [A, S, F, T, B].forEach((x, k) => tile(png, k + 1, x, 4)); tile(png, 6, A, 4, true); save();
   } catch (e) { res.error = String(e.message).split('\n')[0]; } finally { await Promise.race([p.close(), new Promise((z) => setTimeout(z, 3000))]).catch(() => {}); }
 }
-const queue = [...work]; await Promise.all(Array.from({ length: 6 }, async () => { while (queue.length) await one(queue.shift()); }));
+const queue = [...work]; await Promise.all(Array.from({ length: +process.env.JOBS || 6 }, async () => { while (queue.length) await one(queue.shift()); }));
 await Promise.race([browser.close(), new Promise((z) => setTimeout(z, 5000))]);
 results.sort((a, b) => a.id < b.id ? -1 : 1); if (!only.length) fs.writeFileSync(path.join(dir, 'results.json'), JSON.stringify(results, null, 1));
 const f = (x) => x == null ? '  - ' : (x * 100).toFixed(0).padStart(3) + '%';

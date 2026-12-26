@@ -17,3 +17,38 @@ difference comes from something fixed to the screen (vignette, overlay, backgrou
 Every overruling is listed.
 
 A shader is replaced only if its original does not draw here or shows no 3D scene.
+
+## Outcome, 26 December 2026
+
+**14 of 20: the camera swap works, 11 of those also with depth.** That is one short of the 15 set for a fully automatic tool, so the tool gets a step in which you set the camera yourself when the automatic way fails.
+
+This tests the swap in GLSL, drawn on the processor. The conversion to HLSL, Unity and a headset are not part of it.
+
+| Shader | First run | Remarks |
+|---|---|---|
+| [4styzM](https://www.shadertoy.com/view/4styzM) | works, depth | |
+| [Msc3zN](https://www.shadertoy.com/view/Msc3zN) | works, depth | |
+| [WtGXDD](https://www.shadertoy.com/view/WtGXDD) | works, depth | |
+| [XdlcWf](https://www.shadertoy.com/view/XdlcWf) | works, depth | |
+| [XljGDz](https://www.shadertoy.com/view/XljGDz) | works, depth | |
+| [XllGzN](https://www.shadertoy.com/view/XllGzN) | works, depth | |
+| [ctXXR2](https://www.shadertoy.com/view/ctXXR2) | works, depth | |
+| [stfGDn](https://www.shadertoy.com/view/stfGDn) | works, depth | |
+| [tdjSD1](https://www.shadertoy.com/view/tdjSD1) | works, depth | |
+| [wtjSDW](https://www.shadertoy.com/view/wtjSDW) | works, depth | |
+| [4tKBRy](https://www.shadertoy.com/view/4tKBRy) | works, depth | replaces XdVXzw, whose original does not compile here |
+| [MdSSWR](https://www.shadertoy.com/view/MdSSWR) | works, no depth | |
+| [WtscW4](https://www.shadertoy.com/view/WtscW4) | works, no depth | the shader turns the ray again after the swap |
+| [fslyDf](https://www.shadertoy.com/view/fslyDf) | works, no depth | |
+| [ldfGzM](https://www.shadertoy.com/view/ldfGzM) | fails | the numbers passed it, the picture did not: the "up" vector was taken for the eye. Fixed afterwards |
+| [DsjfzV](https://www.shadertoy.com/view/DsjfzV) | fails | a point on a curve was taken for the ray. Fixed afterwards |
+| [WtlcDj](https://www.shadertoy.com/view/WtlcDj) | fails | looks right, but too little of this dark scene moves to pass the rule |
+| [3s2GDt](https://www.shadertoy.com/view/3s2GDt) | fails | the shape is right, the box is too dark: the shader computes `1 / direction` before the swap |
+| [XsXXWS](https://www.shadertoy.com/view/XsXXWS) | fails | a strongly bent lens |
+| [wlBXWK](https://www.shadertoy.com/view/wlBXWK) | fails | the light of the surface is computed before the camera ray, and is mistaken for it |
+
+With the two fixes it is 16 of 20. That number is not a blind test any more.
+
+The replacement is the next unseen shader in the order of `select.py` by an author who is in neither set.
+
+On the dev set, which the swap was tuned on, 21 of 30 pass by the numbers, 18 of those with depth. Two of the 30 are flat shaders.
