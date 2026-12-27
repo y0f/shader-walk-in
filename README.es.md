@@ -4,7 +4,7 @@
 
 <h1 align="center">shader walk-in</h1>
 
-<p align="center">Pega un shader 3D y paséate por dentro en VRChat.</p>
+<p align="center">Pega un shader 3D y paséate por dentro en VRChat.<br><br><a href="https://y0f.github.io/shader-walk-in/">Pruébalo en el navegador</a></p>
 
 <p align="center">
   <a href="README.md">English</a> | <a href="README.ja.md">日本語</a> | <a href="README.ko.md">한국어</a> | <a href="README.zh-CN.md">简体中文</a> | Español
@@ -103,7 +103,9 @@ Una casilla se marca cuando está hecha y probada.
 - [ ] **1.0**
   - [x] Lista para el VRChat Creator Companion
   - [x] Documentación y una escena de demostración
-- [ ] **Después de la 1.0:** una versión web
+- [x] **Versión web**
+  - [x] Pegar un shader y caminar por él en el navegador, compartirlo con un enlace
+  - [ ] En un visor
 
 ## Trabajar en el conversor
 

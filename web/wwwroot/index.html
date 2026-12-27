@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shader walk-in</title>
+<meta name="description" content="Paste a 3D shader and walk around inside it, on a screen or in VR.">
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section id="left">
+    <header><img src="logo.svg" alt="" width="36" height="36"><h1>shader walk-in</h1><a href="https://github.com/y0f/shader-walk-in">GitHub</a></header>
+    <div id="tabs" role="tablist" aria-label="Passes of the shader"></div>
+    <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="GLSL" placeholder="Paste the code of a 3D shader, for example from Shadertoy."></textarea>
+    <div id="channels"></div>
+    <div class="row"><button id="go" class="main">Walk in</button><select id="example" aria-label="Example"><option value="">Examples</option><option>Hall</option><option>Cave</option><option>Lake</option><option>Rain</option></select><button id="link">Copy link</button></div>
+    <p id="message" role="status">Loading the converter.</p>
+    <div id="settings"></div>
+    <p class="small">Everything runs in your browser. The shader is not sent anywhere: a copied link holds the code itself, behind the #.</p>
+  </section>
+  <section id="right">
+    <canvas id="view" tabindex="0" aria-label="The shader. Drag to look, W A S D to walk, Q and E for down and up."></canvas>
+    <div id="bar"><span id="fps"></span><label>Resolution <input id="scale" type="range" min="0.2" max="1" step="0.05" value="1"></label><button id="back">Back to start</button><button id="play">Pause</button><button id="vr" class="main" hidden>Enter VR</button></div>
+    <p class="small" id="help">Drag to look, WASD to walk, Q and E for down and up. On a touch screen, walk with two fingers.</p>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

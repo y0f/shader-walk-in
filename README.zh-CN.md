@@ -4,7 +4,7 @@
 
 <h1 align="center">shader walk-in</h1>
 
-<p align="center">粘贴一个 3D 着色器，在 VRChat 里走进去。</p>
+<p align="center">粘贴一个 3D 着色器，在 VRChat 里走进去。<br><br><a href="https://y0f.github.io/shader-walk-in/">在浏览器中试用</a></p>
 
 <p align="center">
   <a href="README.md">English</a> | <a href="README.ja.md">日本語</a> | <a href="README.ko.md">한국어</a> | 简体中文 | <a href="README.es.md">Español</a>
@@ -103,7 +103,9 @@
 - [ ] **1.0**
   - [x] VRChat Creator Companion 的列表
   - [x] 文档和演示场景
-- [ ] **1.0 之后：** 网页版
+- [x] **网页版**
+  - [x] 在浏览器中粘贴着色器并在其中走动，用链接分享
+  - [ ] VR 头显
 
 ## 开发转换器
 

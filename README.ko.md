@@ -4,7 +4,7 @@
 
 <h1 align="center">shader walk-in</h1>
 
-<p align="center">3D 셰이더를 붙여넣고 VRChat에서 그 안을 걸어 다니세요.</p>
+<p align="center">3D 셰이더를 붙여넣고 VRChat에서 그 안을 걸어 다니세요.<br><br><a href="https://y0f.github.io/shader-walk-in/">브라우저에서 해 보기</a></p>
 
 <p align="center">
   <a href="README.md">English</a> | <a href="README.ja.md">日本語</a> | 한국어 | <a href="README.zh-CN.md">简体中文</a> | <a href="README.es.md">Español</a>
@@ -103,7 +103,9 @@ VRChat SDK 3.10(3.10.7 이상)을 쓰는 월드 프로젝트가 필요합니다.
 - [ ] **1.0**
   - [x] VRChat Creator Companion용 목록
   - [x] 문서와 데모 씬
-- [ ] **1.0 이후:** 웹 버전
+- [x] **웹 버전**
+  - [x] 브라우저에서 셰이더를 붙여 넣고 걸어 다니기, 링크로 공유하기
+  - [ ] VR 헤드셋
 
 ## 변환기 개발
 

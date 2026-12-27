@@ -4,7 +4,7 @@
 
 <h1 align="center">shader walk-in</h1>
 
-<p align="center">Paste a 3D shader, walk around inside it in VRChat.</p>
+<p align="center">Paste a 3D shader, walk around inside it in VRChat.<br><br><a href="https://y0f.github.io/shader-walk-in/">Try it in your browser</a></p>
 
 <p align="center">
   English | <a href="README.ja.md">日本語</a> | <a href="README.ko.md">한국어</a> | <a href="README.zh-CN.md">简体中文</a> | <a href="README.es.md">Español</a>
@@ -103,7 +103,9 @@ A box is ticked once it is built and tested.
 - [ ] **1.0**
   - [x] Listing for the VRChat Creator Companion
   - [x] Documentation and a demo scene
-- [ ] **After 1.0:** a web version
+- [x] **Web version**
+  - [x] Paste a shader and walk around in it in the browser, share it as a link
+  - [ ] In a headset
 
 ## Work on the converter
 
@@ -113,6 +115,8 @@ You need the .NET 9 SDK. Put `.glsl` files in `corpus/my-shaders`:
 sh run.sh my-shaders    # writes the swapped shaders to out/my-shaders
 dotnet src/Cli/bin/Release/net9.0/walkin.dll hlsl corpus/my-shaders out/my-shaders-hlsl    # converts shaders to HLSL
 ```
+
+The website is in `web`. `dotnet publish web -c Release -o out/web` builds it, and any server for static files can serve `out/web/wwwroot`.
 
 The pictures and measurements come from `prototype/render.mjs`. It needs Node.js and, for now, a fixed version of Playwright's headless Chromium on Windows. The test shaders are not included: `prototype/select.py` picks them from the files of [shadertoys-dataset](https://github.com/Vipitis/shadertoys-dataset).
 

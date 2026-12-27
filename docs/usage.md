@@ -93,6 +93,12 @@ place.SetQuality(0.7f, 64, false);          // resolution, most steps, automatic
 
 `Show`, `SetValue`, `UsePreset` and `SetSpeed` change what everybody sees. The names of the properties are in the inspector of the material, in debug mode.
 
+## In the browser
+
+The [website](https://y0f.github.io/shader-walk-in/) does the same without Unity: paste a shader, walk around in it, and send it to somebody as a link. The link holds the code itself, and nothing is sent to a server. With a headset, **Enter VR** shows it in both eyes; the left stick walks and the right one turns. After leaving VR it tells how many frames a second it reached, so it is a quick way to see whether a shader is light enough for a Quest.
+
+The website has no panel, no other players and no riding along.
+
 ## Limits
 
 - Sound, video, webcam, keyboard and mouse do nothing. The cubemap pass of Shadertoy is not supported.

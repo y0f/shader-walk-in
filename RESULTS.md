@@ -151,3 +151,13 @@ Every original runs for 30 steps in the browser, and the pass that the tool took
 **The VRChat camera**, with the signal that VRChat gives set by hand: from another place than the head, and while the headset draws at half resolution, the photo equals a picture drawn directly.
 
 **Not tested:** a headset, a Quest, saving on a Quest, VRChat itself, the real VRChat camera, and several players.
+
+# Step 6: the website
+
+`prototype/web.mjs` opens the website in Chromium and compares shaders with their originals by the rule of step 2, seen from the shader's own camera.
+
+- Of the 30 development shaders, the camera is found in 26, and 24 of those match. The two that do not, ldG3R3 and lsKXDW, are the same two as in Unity.
+- In a made-up headset with two different eyes, a ball of known size and place is in the right pixel for each eye.
+- WebGL does not allow a number that can change inside a `const`. In 4 of the 26 the numbers are therefore built in, and moving a slider converts the shader again.
+
+**Not tested:** a real headset, a phone, and other browsers than Chromium.
