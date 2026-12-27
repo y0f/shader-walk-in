@@ -129,4 +129,25 @@ Tested in a world project with VRChat SDK 3.10.7, in VRChat's simulator with one
 - The automatic quality was run against five made-up headsets. It settles, and goes back to full quality when the shader is not what makes the world slow.
 - The upload check gives a warning for a shader that is too heavy, and none for the demo scene. No world was uploaded.
 
-**Not tested:** a headset, the speed on a Quest, VRChat itself, the VRChat camera, and several players.
+# Step 5: several passes
+
+`prototype/select_passes.py` takes every openly licensed 3D shader of the data with a buffer and without a cubemap pass. Those are only 19: 10 to develop on and 9 kept apart. The rules for choosing them were fixed before the support was written.
+Every original runs for 30 steps in the browser, and the pass that the tool took as the place is compared with the same step in Unity, at 192 x 108, by the rule of step 2.
+
+| | Shaders | Match |
+|---|---|---|
+| Development | 8 | 6 |
+| Kept apart | 3 | 3 |
+| Mix with their own last picture, both halves | 8 | 2 |
+
+- The first run over the half that was kept apart showed 2 of 3. The third, 3dsBWX, differed because the test itself looked from the place of the camera at second 0. After correcting the test it matches. The tool was not changed.
+- **fttyzM** shows the same scene, but the original averages several rays per pixel for its thin lines. **wtsfDM** packs its camera into the bits of a number that Direct3D rounds to zero, and is refused.
+- Shaders that mix with their own last picture get black instead of it. 2 of the 8 match, one of which is nearly black. 2 are refused because the wrong ray was taken for the camera, 2 are too dark or grainy, and for the last 2 the two originals do not match each other either.
+- All 16 that are drawn compile for the Quest, buffers included.
+- In VRChat's simulator the buffers go on with the time, stand still when the time does, follow the settings, and wait while another shader is shown.
+
+**The build for the Quest:** with the project set to Android, the script compiles with its Quest values and passes the same tests in the simulator, except for one: the simulator keeps no saved data there, so saving on a Quest is not tested. Both test scenes build as scene bundles for PC and Android. The Android ones were not run on a device.
+
+**The VRChat camera**, with the signal that VRChat gives set by hand: from another place than the head, and while the headset draws at half resolution, the photo equals a picture drawn directly.
+
+**Not tested:** a headset, a Quest, saving on a Quest, VRChat itself, the real VRChat camera, and several players.

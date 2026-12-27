@@ -17,7 +17,7 @@ namespace WalkIn
                 for (int i = 0; i < p.places.Length && i < p.pictureMaterials.Length; i++)
                     if (p.places[i] != null && p.places[i].sharedMaterial != null && p.pictureMaterials[i] != null)
                         Builder.Match(p.pictureMaterials[i], p.places[i].sharedMaterial);
-            var slow = Object.FindObjectsOfType<WalkInPlace>().SelectMany(p => p.places).Where(r => r != null && r.sharedMaterial != null).Select(r => new { r.name, ms = Builder.Measure(r.sharedMaterial) }).Where(x => x.ms > 11).ToList();
+            var slow = Object.FindObjectsOfType<WalkInPlace>().SelectMany(p => p.places).Where(r => r != null && r.sharedMaterial != null).Select(r => new { r.name, ms = Builder.Measure(r.sharedMaterial) + Builder.MeasureBuffers(r.sharedMaterial) }).Where(x => x.ms > 11).ToList();
             foreach (var x in slow)
                 Debug.LogWarning("[walk-in] " + x.name + ": " + WalkInWindow.Speed(x.ms));
             if (slow.Count == 0 || Application.isBatchMode)

@@ -12,7 +12,7 @@ namespace WalkIn
         const int Flat = 256, Deep = 32, Side = 64;
 
         /// <summary>Gives every empty channel of a material something, and tells the shader how each texture was stored. Saved materials get textures from the project.</summary>
-        public static void Fill(Material m, bool saved)
+        public static void Fill(Material m, bool saved, string[] reads = null)
         {
             for (int i = 0; i < 4; i++)
             {
@@ -20,6 +20,14 @@ namespace WalkIn
                 int at = m.shader.FindPropertyIndex(channel);
                 if (at < 0)
                     continue;
+                // a buffer comes later, and black is what the shader gets by itself
+                if (reads != null && (reads[i].Length == 1 || reads[i] == Passes.Black))
+                {
+                    if (reads[i] == Passes.Black || saved && !EditorUtility.IsPersistent(m.GetTexture(channel)))
+                        m.SetTexture(channel, null);
+                    m.SetFloat("wi_stored" + channel, 0);
+                    continue;
+                }
                 var kind = m.shader.GetPropertyTextureDimension(at);
                 var t = m.GetTexture(channel);
                 if (t == null || t.dimension != kind || saved && !EditorUtility.IsPersistent(t))

@@ -47,13 +47,15 @@ The [guide](docs/usage.md) explains the rest: camera, settings, textures, speed 
 | Conversion to HLSL, 234 shaders it had never been run on | 230 match the original |
 | Conversion with textures, 73 shaders it had never been run on | 73 match the original |
 | In Unity, 26 development shaders with a camera | 24 match the original, with the right picture and depth for each eye |
+| In Unity, 11 shaders with several passes, without those that mix with their own last picture | 9 match the original |
 
 The two eyes were set up by hand in the editor. World, panel and saving were tested in VRChat's simulator with one player. All details, also of what fails, are in the [results](RESULTS.md).
 
 ## What does not work
 
 - Flat 2D shaders stay flat. They are refused with a message.
-- Shaders with several passes, and sound, video and mouse input, are not supported.
+- Shaders that mix with their own last picture, such as path tracers, are drawn without it, which often looks wrong. Of 8 tested, 2 match the original.
+- Sound, video, mouse and keyboard do nothing.
 - The camera is not found in every shader. You can set it by hand, unless the shader marches with separate numbers instead of vectors.
 - Heavy shaders stay heavy. Measure them in the window before you build a world around one.
 
@@ -77,6 +79,8 @@ A box is ticked once it is built and tested.
   - [x] A match score against the original for every result
   - [x] Textures, 3D textures and cubemaps
   - [x] Blind test on 73 shaders with textures: 73 match the original
+  - [x] Shaders with several passes: 9 of 11 match the original
+  - [ ] Shaders that mix with their own last picture
 - [ ] **VR in Unity**
   - [x] Both eyes, in both of Unity's single-pass modes on PC
   - [x] Depth buffer, so that players and objects can be in front of and behind things
@@ -99,7 +103,7 @@ A box is ticked once it is built and tested.
 - [ ] **1.0**
   - [x] Listing for the VRChat Creator Companion
   - [x] Documentation and a demo scene
-- [ ] **After 1.0:** shaders with several passes, a web version
+- [ ] **After 1.0:** a web version
 
 ## Work on the converter
 

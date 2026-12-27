@@ -35,7 +35,7 @@ namespace WalkIn
             {
                 if (values != null)
                     m.CopyPropertiesFromMaterial(values);
-                m.SetVector("_Size", new Vector4(1920, 1080, 0, 0));
+                m.SetVector("_Size", SizeOf(m));
                 var v = Look(m, time);
                 foreach (float later in new[] { .37f, 1.9f, 7.3f })
                 {
@@ -102,31 +102,46 @@ namespace WalkIn
             m.SetVector("_Up", v.Up);
             m.SetVector("_Forward", v.Forward);
             m.SetFloat("_RayLength", v.Length);
-            m.SetVector("_Size", new Vector4(1920, 1080, 0, 0));
+            m.SetVector("_Size", SizeOf(m));
         }
+        static Vector4 SizeOf(Material m) => m.HasProperty("_StepSize") && m.GetVector("_StepSize").x > 0 ? m.GetVector("_StepSize") : new Vector4(1920, 1080, 0, 0);
 
         // ---- conversion ----
         public sealed class Result
         {
             public List<Setting> Settings; public string Walk, Probe, Picture; public string Problem; public int Line;
+            /// <summary>What the channels of the place read, and the buffers that have to be drawn for it.</summary>
+            public string[] Reads = { "", "", "", "" }; public List<Buffer> Buffers = new List<Buffer>(); public bool ReadsItself; public int Main;
+            public sealed class Buffer
+            {
+                public int Pass; public string Text; public string[] Reads; public List<Setting> Settings;
+            }
         }
 
         /// <summary>Converts without touching the project. A problem comes back as text with a line.</summary>
         public static Result Convert(WalkInSource s)
         {
             var r = new Result();
-            if (string.IsNullOrWhiteSpace(s.code))
+            if (s.Empty)
             {
                 r.Problem = "Paste a shader first.";
                 return r;
             }
             try
             {
-                r.Settings = s.FindSettings();
+                var plan = s.Plan();
+                r.Settings = plan.Settings;
+                r.Reads = plan.ReadsOf(plan.Main);
+                r.ReadsItself = plan.ReadsItself;
+                r.Main = plan.Main;
+                string code = plan.Full(plan.Main);
                 string name = Clean(s.title), note = s.Credit + "\nMade with shader walk-in: https://github.com/y0f/shader-walk-in";
-                r.Walk = UnityShader.Write("Walk-in/" + name, s.code, UnityShader.Kind.Walk, r.Settings, note, s.Manual, s.channels);
-                r.Probe = UnityShader.Write("Hidden/Walk-in probe/" + name, s.code, UnityShader.Kind.Probe, r.Settings, note, s.Manual, s.channels);
-                r.Picture = UnityShader.Write("Hidden/Walk-in picture/" + name, s.code, UnityShader.Kind.Picture, r.Settings, note, s.Manual, s.channels);
+                Func<string, UnityShader.Kind, string> write = (where, kind) => plan.Where(plan.Main, () => UnityShader.Write(where + name, code, kind, r.Settings, note, plan.Lines(plan.Main), plan.Kinds(plan.Main)));
+                r.Walk = write("Walk-in/", UnityShader.Kind.Walk);
+                r.Probe = write("Hidden/Walk-in probe/", UnityShader.Kind.Probe);
+                r.Picture = write("Hidden/Walk-in picture/", UnityShader.Kind.Picture);
+                foreach (int b in plan.Buffers)
+                    r.Buffers.Add(new Result.Buffer { Pass = b, Reads = plan.ReadsOf(b), Settings = plan.SettingsOf(b), Text = plan.Where(b, () => UnityShader.Write("Hidden/Walk-in " + Passes.Names[b].ToLowerInvariant() + "/" + name, plan.Full(b), UnityShader.Kind.Buffer, plan.SettingsOf(b), note, null, plan.Kinds(b))) });
             }
             catch (ShaderException e) { r.Problem = e.Message; r.Line = e.Line; }
             return r;
@@ -142,24 +157,30 @@ namespace WalkIn
         /// <summary>Reads title, author, link and licence out of the comments of a pasted shader, where they are still empty.</summary>
         public static void ReadCredits(WalkInSource s)
         {
-            var link = Regex.Match(s.code, @"https?://(?:www\.)?shadertoy\.com/view/\w+");
+            string code = s.common + "\n" + s.code + "\n" + string.Join("\n", s.bufferCode);
+            var link = Regex.Match(code, @"https?://(?:www\.)?shadertoy\.com/view/\w+");
             if (s.link == "" && link.Success)
                 s.link = link.Value;
-            var author = Regex.Match(s.code, @"(?im)^[ \t/*]*(?:created by|author\s*[:=]|by|copyright(?:\s*\(c\)|\s*©)?(?:\s*\d{4})?)\s+([^\r\n*]{2,60}?)(?:\s*[-,/(].*)?\s*$");
+            var author = Regex.Match(code, @"(?im)^[ \t/*]*(?:created by|author\s*[:=]|by|copyright(?:\s*\(c\)|\s*©)?(?:\s*\d{4})?)\s+([^\r\n*]{2,60}?)(?:\s*[-,/(].*)?\s*$");
             if (s.author == "" && author.Success)
                 s.author = author.Groups[1].Value.Trim();
+            // read again when another tab was pasted, unless somebody typed it
+            if (s.licence == s.foundLicence)
+                s.licence = "";
+            bool typed = s.licence != "";
             // the strictest first, anywhere in the code
             const string by = @"(?:Attribution|CC[ _-]?BY)[ _-]*";
             foreach (var p in new[] { new[] { by + @"(?:NonCommercial|NC)[ _-]*(?:ShareAlike|SA)", "CC BY-NC-SA" }, new[] { by + @"(?:NonCommercial|NC)[ _-]*(?:NoDeriv\w*|ND)", "CC BY-NC-ND" }, new[] { by + @"(?:NonCommercial|NC)\b", "CC BY-NC" }, new[] { by + @"(?:NoDeriv\w*|ND)\b", "CC BY-ND" }, new[] { by + @"(?:ShareAlike|SA)\b", "CC BY-SA" } })
-                if (s.licence == "" && Regex.IsMatch(s.code, p[0], RegexOptions.IgnoreCase))
+                if (s.licence == "" && Regex.IsMatch(code, p[0], RegexOptions.IgnoreCase))
                     s.licence = p[1];
             // what allows more only counts at the top: further down it often belongs to one borrowed function
-            string top = Regex.Match(s.code, @"\A(?:\s+|//[^\n]*|/\*.*?\*/)*", RegexOptions.Singleline).Value;
-            foreach (var p in new[] { new[] { @"\bCC0\b|Creative Commons Zero|public domain", "CC0" }, new[] { @"\bMIT\b", "MIT" }, new[] { @"\bCC[ -]BY\b|Creative Commons Attribution", "CC BY" } })
+            string top = string.Join("\n", new[] { s.common, s.code }.Select(c => Regex.Match(c, @"\A(?:\s+|//[^\n]*|/\*.*?\*/)*", RegexOptions.Singleline).Value));
+            foreach (var p in new[] { new[] { @"\bCC[ -]BY\b|Creative Commons Attribution", "CC BY" }, new[] { @"\bMIT\b", "MIT" }, new[] { @"\bCC0\b|Creative Commons Zero|public domain", "CC0" } })
                 if (s.licence == "" && Regex.IsMatch(top, p[0], RegexOptions.IgnoreCase))
                     s.licence = p[1];
             if (s.licence == "" && s.link.Contains("shadertoy.com"))
                 s.licence = "CC BY-NC-SA 3.0 (Shadertoy's default, no commercial use)";
+            s.foundLicence = typed ? "" : s.licence;
         }
 
         // ---- files ----
@@ -206,11 +227,54 @@ namespace WalkIn
             // the preview of the window runs the clock of the material
             s.material.SetFloat("_TimeSynced", 0);
             s.material.SetFloat("_TimeOffset", s.startTime);
-            Textures.Fill(s.material, true);
+            Textures.Fill(s.material, true, r.Reads);
+            SaveBuffers(s, r, at, rename);
             SetCamera(s, r);
             Match(s.picture, s.material);
             EditorUtility.SetDirty(s);
             AssetDatabase.SaveAssets();
+        }
+        static void SaveBuffers(WalkInSource s, Result r, string at, Func<string, string> rename)
+        {
+            s.buffers.RemoveAll(b => r.Buffers.All(x => x.Pass != b.pass));
+            foreach (var b in r.Buffers)
+            {
+                var one = s.buffers.FirstOrDefault(x => x.pass == b.Pass);
+                if (one == null)
+                    s.buffers.Add(one = new WalkInSource.Buffer { pass = b.Pass });
+                string file = at + " " + Passes.Names[b.Pass].ToLowerInvariant();
+                File.WriteAllText(file + ".shader", rename(b.Text));
+                AssetDatabase.ImportAsset(file + ".shader");
+                one.shader = AssetDatabase.LoadAssetAtPath<Shader>(file + ".shader");
+                string bad = Error(one.shader);
+                if (bad != null)
+                    throw new ShaderException(0, Passes.Names[b.Pass] + ": " + bad);
+                if (one.material == null)
+                    AssetDatabase.CreateAsset(one.material = new Material(one.shader), file + ".mat");
+                one.material.shader = one.shader;
+                Textures.Fill(one.material, true, b.Reads);
+                if (one.front == null)
+                    AssetDatabase.CreateAsset(one.front = Buffers.NewTexture(s.BufferSize, s.halfBuffers), file + " 1.renderTexture");
+                if (one.back == null)
+                    AssetDatabase.CreateAsset(one.back = Buffers.NewTexture(s.BufferSize, s.halfBuffers), file + " 2.renderTexture");
+                one.material.SetVector("_StepSize", new Vector4(s.BufferSize.x, s.BufferSize.y, 0, 0));
+                foreach (var t in new[] { one.front, one.back })
+                    if (t.width != s.BufferSize.x || t.height != s.BufferSize.y || t.format == RenderTextureFormat.ARGBHalf != s.halfBuffers)
+                    {
+                        t.Release();
+                        t.format = s.halfBuffers ? RenderTextureFormat.ARGBHalf : RenderTextureFormat.ARGBFloat;
+                        t.width = s.BufferSize.x;
+                        t.height = s.BufferSize.y;
+                        EditorUtility.SetDirty(t);
+                    }
+                EditorUtility.SetDirty(one.material);
+            }
+            s.buffers.Sort((a, b) => a.pass - b.pass);
+            if (s.buffers.Count == 0)
+            {
+                s.material.SetFloat("_Step", 0);
+                s.material.SetVector("_StepSize", Vector4.zero);
+            }
         }
         /// <summary>The material for a lower resolution has to be the same, also in what gets built in.</summary>
         public static void Match(Material picture, Material material)
@@ -226,6 +290,10 @@ namespace WalkIn
                 string bad = Error(probe);
                 if (bad != null)
                     throw new ShaderException(0, bad);
+                // the camera of a shader can come out of a buffer, so those have to be drawn first
+                using (var b = new Buffers(s, r))
+                    for (int i = 0; i < 4; i++)
+                        b.Step(s.material, s.startTime);
                 var v = Aim(s, probe, s.material);
                 Apply(v, s.material);
                 return v;
@@ -291,6 +359,7 @@ namespace WalkIn
         public static WalkInPlace AddToScene(IList<WalkInSource> sources, bool floor = true, bool panel = true)
         {
             NeedUdon();
+            OneOwner(null, sources);
             var root = new GameObject(sources.Count == 1 ? sources[0].title == "" ? "Shader walk-in" : sources[0].title : "Shader walk-in");
             Undo.RegisterCreatedObjectUndo(root, "Add shader walk-in");
             var place = root.AddUdonSharpComponent<WalkInPlace>();
@@ -320,14 +389,18 @@ namespace WalkIn
             return place;
         }
         /// <summary>The shaders that come with the package.</summary>
-        public static readonly string[] Examples = { "Hall", "Cave", "Lake" };
+        public static readonly string[] Examples = { "Hall", "Cave", "Lake", "Rain" };
         public static WalkInSource Example(string name)
         {
             var s = ScriptableObject.CreateInstance<WalkInSource>();
             s.title = name;
             s.author = "y0f";
             s.licence = "MPL-2.0";
-            s.code = File.ReadAllText(Path.GetFullPath("Packages/io.github.y0f.shader-walk-in/Editor/Examples/" + name + ".glsl"));
+            Func<string, string> read = file => File.Exists(file = Path.GetFullPath("Packages/io.github.y0f.shader-walk-in/Editor/Examples/" + file + ".glsl")) ? File.ReadAllText(file) : "";
+            s.code = read(name);
+            s.common = read(name + " common");
+            s.bufferCode[0] = read(name + " buffer A");
+            s.halfBuffers = s.bufferCode[0] != "";
             return s;
         }
 
@@ -336,7 +409,7 @@ namespace WalkIn
         {
             NeedUdon();
             var sources = new List<WalkInSource>();
-            foreach (var name in Examples)
+            foreach (var name in Examples.Take(3))
             {
                 // examples that were made before are used again
                 var made = AssetDatabase.LoadAssetAtPath<WalkInSource>(Folder + "/" + name + "/" + name + ".asset");
@@ -374,8 +447,38 @@ namespace WalkIn
             return r;
         }
 
-        /// <summary>Copies the settings of the materials into the script, so that they can be changed in the world.</summary>
-        /// <summary>Returns whether the settings are other ones than before. Presets do not fit then, and are removed.</summary>
+        /// <summary>Tells the script which buffers to draw, and which channel reads which one.</summary>
+        static void RefreshBuffers(WalkInPlace p, IList<WalkInSource> sources)
+        {
+            var place = new List<int>();
+            var all = new List<WalkInSource.Buffer>();
+            var reads = new List<int>();
+            p.placeReads = Enumerable.Repeat(-1, sources.Count * 4).ToArray();
+            for (int i = 0; i < sources.Count; i++)
+            {
+                if (sources[i].buffers.Count == 0)
+                    continue;
+                var plan = sources[i].Plan();
+                int first = all.Count;
+                Func<int, int, int> find = (pass, channel) => { int b = plan.BufferAt(pass, channel), at = sources[i].buffers.FindIndex(x => x.pass == b); return b == 0 || at < 0 ? -1 : first + at; };
+                foreach (var b in sources[i].buffers)
+                {
+                    place.Add(i);
+                    all.Add(b);
+                    for (int c = 0; c < 4; c++)
+                        reads.Add(find(b.pass, c));
+                }
+                for (int c = 0; c < 4; c++)
+                    p.placeReads[i * 4 + c] = find(plan.Main, c);
+            }
+            p.bufferPlaces = place.ToArray();
+            p.bufferMaterials = all.Select(b => b.material).ToArray();
+            p.bufferFront = all.Select(b => b.front).ToArray();
+            p.bufferBack = all.Select(b => b.back).ToArray();
+            p.bufferReads = reads.ToArray();
+        }
+
+        /// <summary>Copies the settings of the materials into the script, so that they can be changed in the world. Returns whether the settings are other ones than before. Presets do not fit then, and are removed.</summary>
         public static bool Refresh(WalkInPlace p, IList<WalkInSource> sources)
         {
             var names = new List<string>();
@@ -417,6 +520,7 @@ namespace WalkIn
             p.rowsKey = props.Select((x, i) => x + places[i] + "," + parts[i]).Aggregate(17, (h, x) => x.Aggregate(h, (k, c) => unchecked(k * 31 + c)));
             p.pictureMaterials = sources.Select(s => s.picture).ToArray();
             p.credits = sources.Select(s => s.Credit).ToArray();
+            RefreshBuffers(p, sources);
             p.rowNames = names.ToArray();
             p.rowProperties = props.ToArray();
             p.rowPlaces = places.ToArray();
@@ -435,10 +539,33 @@ namespace WalkIn
             if (udon != null)
                 Undo.RegisterCompleteObjectUndo(udon, what);
         }
+        /// <summary>Two places would draw into the same textures at different times.</summary>
+        static void OneOwner(WalkInPlace p, IEnumerable<WalkInSource> sources)
+        {
+            var twice = sources.FirstOrDefault(s => s.buffers.Count > 0 && Object.FindObjectsOfType<WalkInPlace>().Any(o => o != p && o.places.Any(r => r != null && r.sharedMaterial == s.material)));
+            if (twice != null)
+                throw new InvalidOperationException(twice.title + " is in the scene already. A shader with buffers can only be in one place: delete that one first.");
+        }
+        /// <summary>Brings the places of the open scenes that use a source in line with it, after it was saved.</summary>
+        public static void RefreshScene(WalkInSource s)
+        {
+            foreach (var p in Object.FindObjectsOfType<WalkInPlace>().Where(p => p.places.Any(r => r != null && r.sharedMaterial == s.material)))
+            {
+                var all = SourcesOf(p);
+                if (all.Any(x => x == null))
+                    continue;
+                Record(p, "Refresh shader");
+                Refresh(p, all);
+                UdonSharpEditorUtility.CopyProxyToUdon(p);
+                EditorUtility.SetDirty(p);
+                EditorSceneManager.MarkSceneDirty(p.gameObject.scene);
+            }
+        }
         /// <summary>Adds a shader to a place that is already in the scene.</summary>
         public static void Extend(WalkInPlace p, List<WalkInSource> sources, WalkInSource extra)
         {
             NeedUdon();
+            OneOwner(p, new[] { extra });
             Record(p, "Add shader");
             sources.Add(extra);
             var added = Add(extra, p.transform);
@@ -587,6 +714,19 @@ namespace WalkIn
         }
 
         // ---- speed ----
+        /// <summary>Milliseconds for one step of the buffers that a material of the project needs.</summary>
+        public static float MeasureBuffers(Material m)
+        {
+            var s = AssetDatabase.FindAssets("t:WalkInSource").Select(g => AssetDatabase.LoadAssetAtPath<WalkInSource>(AssetDatabase.GUIDToAssetPath(g))).FirstOrDefault(x => x.material == m);
+            if (s == null || s.buffers.Count == 0)
+                return 0;
+            // the source can have been changed without saving it
+            var r = Convert(s);
+            if (r.Problem != null || r.Buffers.Any(b => s.buffers.All(x => x.pass != b.Pass)))
+                return 0;
+            using (var b = new Buffers(s, r))
+                return b.Measure(m, s.startTime);
+        }
         /// <summary>Milliseconds that this graphics card needs for one frame of a Quest 3 at full resolution, both eyes together. The slowest of four directions.</summary>
         public static float Measure(Material m, float time = 0)
         {

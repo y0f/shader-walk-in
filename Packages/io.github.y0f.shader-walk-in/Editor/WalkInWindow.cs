@@ -9,7 +9,7 @@ namespace WalkIn
     /// <summary>Paste a shader on the left, look around in it on the right.</summary>
     public sealed class WalkInWindow : EditorWindow
     {
-        [SerializeField] WalkInSource source; [SerializeField] string kept = ""; Builder.Result result; Shader walk, probe; Material material; Builder.View view; PreviewRenderUtility preview; Mesh box; MaterialEditor inspector;
+        Buffers buffers; float untilStep; [SerializeField] int tab; [SerializeField] WalkInSource source; [SerializeField] string kept = ""; Builder.Result result; Shader walk, probe; Material material; Builder.View view; PreviewRenderUtility preview; Mesh box; MaterialEditor inspector;
         string problem = ""; Vector2 scroll, codeScroll; Vector3 at; Vector2 turn; double last; float time, milliseconds = -1; bool playing = true, floor = true, panel = true, byHand; List<KeyValuePair<string, int>> vectors; readonly HashSet<KeyCode> held = new HashSet<KeyCode>();
 
         [MenuItem("Tools/Shader walk-in/Open", priority = 0)] public static void Open() => Open(null);
@@ -30,6 +30,7 @@ namespace WalkIn
             w.minSize = new Vector2(820, 520);
             w.Clear();
             w.kept = w.problem = "";
+            w.tab = 0;
             w.source = s != null ? s : CreateInstance<WalkInSource>();
             if (s != null)
                 w.Convert();
@@ -41,7 +42,7 @@ namespace WalkIn
             EditorApplication.update += Tick;
             if (source == null)
                 source = CreateInstance<WalkInSource>();
-            if (source.code != "")
+            if (!source.Empty)
                 Convert();
             // the values that were chosen before Unity loaded the scripts again
             if (material != null && kept != "")
@@ -49,7 +50,7 @@ namespace WalkIn
                 EditorJsonUtility.FromJsonOverwrite(kept, material);
                 material.shader = walk;
                 material.hideFlags = HideFlags.HideAndDontSave;
-                Textures.Fill(material, false);
+                Textures.Fill(material, false, result.Reads);
                 Builder.Apply(view, material);
             }
         }
@@ -68,6 +69,8 @@ namespace WalkIn
         }
         void Clear()
         {
+            buffers?.Dispose();
+            buffers = null;
             if (inspector != null)
                 DestroyImmediate(inspector);
             if (material != null)
@@ -88,7 +91,15 @@ namespace WalkIn
             last = EditorApplication.timeSinceStartup;
             bool redraw = playing;
             if (playing)
+            {
                 time += d * material.GetFloat("_TimeSpeed");
+                untilStep -= d;
+                if (untilStep <= 0)
+                {
+                    untilStep = Mathf.Max(untilStep + 1 / 60f, 0);
+                    buffers?.Step(material, source.startTime + time);
+                }
+            }
             var go = Vector3.zero;
             if (held.Contains(KeyCode.W))
                 go.z++;
@@ -144,7 +155,12 @@ namespace WalkIn
                     material.shader = walk;
                     DestroyImmediate(fresh);
                 }
-                Textures.Fill(material, false);
+                Textures.Fill(material, false, result.Reads);
+                material.SetFloat("_Step", 0);
+                material.SetVector("_StepSize", Vector4.zero);
+                buffers = new Buffers(result, source);
+                for (int i = 0; i < 4; i++)
+                    buffers.Step(material, source.startTime);
                 Aim();
                 inspector = (MaterialEditor)Editor.CreateEditor(material, typeof(MaterialEditor));
                 last = EditorApplication.timeSinceStartup;
@@ -163,7 +179,7 @@ namespace WalkIn
             byHand |= what.Contains("no camera ray");
             try
             {
-                vectors = CameraSwap.Vectors(source.code);
+                vectors = Passes.Vectors(source.common, HandPass == 0 ? source.code : source.bufferCode[HandPass - 1]);
             }
             catch (ShaderException) { vectors = null; }
         }
@@ -196,14 +212,21 @@ namespace WalkIn
         {
             EditorGUIUtility.labelWidth = 200;
             scroll = EditorGUILayout.BeginScrollView(scroll);
-            GUILayout.Label("GLSL of a shader with one pass, for example from Shadertoy", EditorStyles.boldLabel);
+            GUILayout.Label("GLSL of a shader, for example from Shadertoy", EditorStyles.boldLabel);
+            int next = GUILayout.Toolbar(tab, Enumerable.Range(0, 6).Select(i => new GUIContent(Tabs[i] + (Filled(i) ? " *" : ""), i == 1 ? "Code that goes in front of every pass" : i > 1 ? "Only for shaders with several passes" : "")).ToArray());
+            if (next != tab)
+            {
+                tab = next;
+                GUIUtility.keyboardControl = 0;
+            }
             codeScroll = EditorGUILayout.BeginScrollView(codeScroll, GUILayout.Height(190));
             EditorGUI.BeginChangeCheck();
-            string code = EditorGUILayout.TextArea(source.code, GUILayout.ExpandHeight(true));
+            string code = EditorGUILayout.TextArea(Code, GUILayout.ExpandHeight(true));
             if (EditorGUI.EndChangeCheck())
             {
-                bool pasted = code.Length > source.code.Length + 40;
-                if (Another(source.code, code))
+                bool pasted = code.Length > Code.Length + 40;
+                // in the other tabs it can also be a new version of one pass
+                if (Another(Code, code) && (tab == 0 || !Enumerable.Range(0, 6).Any(i => i != tab && Filled(i)) || EditorUtility.DisplayDialog("Shader walk-in", "Does this text belong to another shader?", "Yes, start a new one", "No, only this tab changes")))
                 {
                     // another shader gets settings, credits and files of its own
                     Clear();
@@ -213,7 +236,8 @@ namespace WalkIn
                     pasted = true;
                 }
                 Undo.RecordObject(source, "Edit shader");
-                source.code = code;
+                Code = code;
+                EditorUtility.SetDirty(source);
                 if (pasted)
                     Builder.ReadCredits(source);
             }
@@ -240,13 +264,14 @@ namespace WalkIn
             source.licence = EditorGUILayout.TextField("Licence", source.licence);
             if (EditorGUI.EndChangeCheck())
                 EditorUtility.SetDirty(source);
-            if (source.licence.Contains("NC") || source.licence == "" && source.code != "")
+            if (source.licence.Contains("NC") || source.licence == "" && !source.Empty)
                 EditorGUILayout.HelpBox(source.licence == "" ? "No licence was found. Without one you may not publish it unless the author agrees." : "This licence does not allow commercial use, such as a world that earns money.", MessageType.Warning);
+            if (result != null && result.ReadsItself)
+                EditorGUILayout.HelpBox(Passes.Names[result.Main] + " mixes with its own last picture. That picture cannot follow a head, so the channel stays black. Some shaders look grainy or dark without it.", MessageType.Info);
             CameraPart();
             if (result != null && result.Settings != null)
                 BuiltIn();
-            if (material != null)
-                Channels();
+            Channels();
             if (inspector != null)
             {
                 GUILayout.Space(6);
@@ -273,6 +298,8 @@ namespace WalkIn
             EditorGUIUtility.labelWidth = label;
         }
 
+        /// <summary>The pass in which a camera is set by hand.</summary>
+        int HandPass => source.cameraLine > 0 ? source.cameraPass : source.walkIn >= 0 ? source.walkIn : Mathf.Max(0, tab - 1);
         void CameraPart()
         {
             GUILayout.Space(6);
@@ -302,6 +329,13 @@ namespace WalkIn
             if (!byHand)
                 return;
             EditorGUILayout.HelpBox("For when the camera is not found. Give the variable with the position of the camera, the one with the direction of the ray, and the line after which both are final.", MessageType.None);
+            if (source.cameraLine == 0 && source.cameraPass != HandPass)
+            {
+                source.cameraPass = HandPass;
+                vectors = null;
+            }
+            if (Enumerable.Range(2, 4).Any(Filled))
+                EditorGUILayout.LabelField(new GUIContent("Pass", "The tab that is open, or the pass chosen under 'Walk around in'. Close and open 'Set the camera by hand' to change it."), new GUIContent(Passes.Names[source.cameraPass]));
             source.cameraPosition = Pick("Position", source.cameraPosition, false);
             source.cameraDirection = Pick("Direction", source.cameraDirection, true);
             source.cameraLine = EditorGUILayout.IntField("After line", source.cameraLine);
@@ -322,24 +356,73 @@ namespace WalkIn
             }
         }
 
-        static readonly string[] Kinds = { "Automatic", "2D", "3D", "Cube" };
+        static readonly string[] Tabs = { "Image", "Common", "A", "B", "C", "D" };
+        bool Filled(int t) => !string.IsNullOrWhiteSpace(t == 0 ? source.code : t == 1 ? source.common : source.bufferCode[t - 2]);
+        string Code
+        {
+            get => (tab == 0 ? source.code : tab == 1 ? source.common : source.bufferCode[tab - 2]) ?? "";
+            set
+            {
+                if (tab == 0)
+                    source.code = value;
+                else if (tab == 1)
+                    source.common = value;
+                else
+                    source.bufferCode[tab - 2] = value;
+            }
+        }
+
+        static readonly string[] Kinds = { "", "2D", "3D", "Cube", Passes.Black, "A", "B", "C", "D" }, KindNames = { "Automatic", "Texture", "3D texture", "Cubemap", "Nothing, black", "Buffer A", "Buffer B", "Buffer C", "Buffer D" };
+        /// <summary>What the channels of the tab that is open read.</summary>
         void Channels()
         {
-            var used = Enumerable.Range(0, 4).Where(i => material.HasProperty("iChannel" + i)).ToList();
-            if (used.Count == 0)
-                return;
-            GUILayout.Space(6);
-            GUILayout.Label(new GUIContent("Textures", "The images are in the settings below. Without one the shader gets noise, or a sky for a cubemap."), EditorStyles.boldLabel);
+            int pass = tab == 0 ? 0 : tab - 1;
+            bool several = Enumerable.Range(2, 4).Any(Filled);
+            var used = tab == 1 ? new List<int>() : Enumerable.Range(0, 4).Where(i => System.Text.RegularExpressions.Regex.IsMatch(Code, @"\biChannel" + i + @"\b")).ToList();
+            if (used.Count > 0)
+            {
+                GUILayout.Space(6);
+                GUILayout.Label(new GUIContent("Channels of " + Passes.Names[pass], "On Shadertoy these are the four boxes under the code of every tab."), EditorStyles.boldLabel);
+            }
             foreach (int i in used)
             {
-                int now = Mathf.Max(0, System.Array.IndexOf(Kinds, source.channels[i])), next = EditorGUILayout.Popup(new GUIContent("Channel " + i + " holds", "Cubemaps and 3D textures look the same in the code. Choose it here when the guess is wrong."), now, Kinds.Select(k => new GUIContent(k)).ToArray());
+                bool guess = several && Filled(i + 2);
+                var names = KindNames.Select((n, k) => new GUIContent(k == 0 && guess ? "Automatic: " + Passes.Names[i + 1] : n)).ToArray();
+                int now = Mathf.Max(0, System.Array.IndexOf(Kinds, source.Reads(pass, i) ?? "")), next = EditorGUILayout.Popup(new GUIContent("Channel " + i, "Cubemaps and 3D textures look the same in the code. Choose it here when the guess is wrong. Images go in the settings below, those of a buffer in its own material."), now, names);
                 if (next == now)
                     continue;
-                source.channels[i] = next == 0 ? "" : Kinds[next];
-                EditorUtility.SetDirty(source);
-                Convert();
-                GUIUtility.ExitGUI();
+                source.Reads(pass, i) = Kinds[next];
+                Changed();
             }
+            if (!several)
+                return;
+            GUILayout.Space(6);
+            GUILayout.Label("Passes", EditorStyles.boldLabel);
+            int walkIn = EditorGUILayout.Popup(new GUIContent("Walk around in", "What comes after this pass, such as a blur over the finished picture, is left out."), source.walkIn + 1, new[] { new GUIContent(result != null && result.Problem == null ? "Automatic: " + Passes.Names[result.Main] : "Automatic") }.Concat(Passes.Names.Select(n => new GUIContent(n))).ToArray()) - 1;
+            if (walkIn != source.walkIn)
+            {
+                source.walkIn = walkIn;
+                Changed();
+            }
+            EditorGUI.BeginChangeCheck();
+            var size = EditorGUILayout.DelayedIntField(new GUIContent("Width of the buffers", "In pixels. Wider is sharper and slower. The height follows, as 16 to 9."), source.bufferSize.x);
+            if (EditorGUI.EndChangeCheck())
+            {
+                source.bufferSize = new Vector2Int(Mathf.Clamp(size, 64, 4096), Mathf.Clamp(size, 64, 4096) * 9 / 16);
+                Changed();
+            }
+            bool half = EditorGUILayout.Toggle(new GUIContent("Buffers in 16 bits", "Faster, and every Quest can smooth them. Shaders that keep large or exact numbers in a buffer need 32 bits."), source.halfBuffers);
+            if (half != source.halfBuffers)
+            {
+                source.halfBuffers = half;
+                Changed();
+            }
+        }
+        void Changed()
+        {
+            EditorUtility.SetDirty(source);
+            Convert();
+            GUIUtility.ExitGUI();
         }
 
         void BuiltIn()
@@ -371,7 +454,7 @@ namespace WalkIn
             if (material == null)
             {
                 GUI.Box(r, "");
-                GUI.Label(r, source.code == "" ? "Paste a shader on the left." : "Press Convert.", new GUIStyle(EditorStyles.centeredGreyMiniLabel) { fontSize = 13 });
+                GUI.Label(r, source.Empty ? "Paste a shader on the left." : "Press Convert.", new GUIStyle(EditorStyles.centeredGreyMiniLabel) { fontSize = 13 });
             }
             else
             {
@@ -389,6 +472,7 @@ namespace WalkIn
                     at = Vector3.zero;
                     turn = Vector2.zero;
                     time = 0;
+                    buffers?.Restart();
                 }
             }
             using (new EditorGUI.DisabledScope(material == null))
@@ -396,7 +480,7 @@ namespace WalkIn
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     if (GUILayout.Button("Measure speed", GUILayout.Width(110)))
-                        milliseconds = Builder.Measure(material, source.startTime);
+                        milliseconds = Builder.Measure(material, source.startTime) + (buffers == null ? 0 : buffers.Measure(material, source.startTime + time));
                     if (milliseconds >= 0)
                         GUILayout.Label(Speed(milliseconds), EditorStyles.wordWrappedMiniLabel);
                 }
@@ -424,6 +508,7 @@ namespace WalkIn
                 if (source.title == "")
                     source.title = "Untitled";
                 Builder.Save(source, material);
+                Builder.RefreshScene(source);
                 return true;
             }
             catch (ShaderException e) { Fail(e.Message, e.Line); return false; }
@@ -440,15 +525,9 @@ namespace WalkIn
         void AddTo(WalkInPlace there)
         {
             var all = Builder.SourcesOf(there);
+            // saving it brought the place up to date
             if (all.Contains(source))
-            {
-                Builder.Record(there, "Refresh shader");
-                Builder.Refresh(there, all);
-                UdonSharpEditor.UdonSharpEditorUtility.CopyProxyToUdon(there);
-                EditorUtility.SetDirty(there);
-                EditorSceneManager.MarkSceneDirty(there.gameObject.scene);
                 return;
-            }
             if (all.Any(s => s == null))
                 throw new System.InvalidOperationException("a shader of that place was not made with shader walk-in");
             Builder.Extend(there, all, source);

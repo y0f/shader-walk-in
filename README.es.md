@@ -47,13 +47,15 @@ La [guía](docs/usage.md) (en inglés) explica el resto: cámara, ajustes, textu
 | Conversión a HLSL, 234 shaders nunca usados antes | 230 coinciden con el original |
 | Conversión con texturas, 73 shaders nunca usados antes | 73 coinciden con el original |
 | En Unity, 26 shaders de desarrollo con cámara | 24 coinciden con el original, con la imagen y la profundidad correctas para cada ojo |
+| En Unity, 11 shaders con varias pasadas, sin los que mezclan su propia imagen anterior | 9 coinciden con el original |
 
 Los dos ojos se colocaron a mano en el editor. El mundo, el panel y el guardado se probaron en el simulador de VRChat con un solo jugador. Todos los detalles, también de lo que falla, están en los [resultados](RESULTS.md) (en inglés).
 
 ## Qué no funciona
 
 - Los shaders planos en 2D siguen siendo planos. Se rechazan con un mensaje.
-- No se admiten shaders con varias pasadas, ni sonido, vídeo o ratón.
+- Los shaders que mezclan su propia imagen anterior, como los path tracers, se dibujan sin ella. A menudo se ven mal: de 8 probados, 2 coinciden con el original.
+- El sonido, el vídeo, el ratón y el teclado no hacen nada.
 - La cámara no se encuentra en todos los shaders. Puedes colocarla a mano, salvo si el shader avanza con números sueltos en lugar de vectores.
 - Un shader pesado sigue siendo pesado. Mídelo en la ventana antes de construir un mundo a su alrededor.
 
@@ -77,6 +79,8 @@ Una casilla se marca cuando está hecha y probada.
   - [x] Una puntuación de parecido con el original para cada resultado
   - [x] Texturas, texturas 3D y cubemaps
   - [x] Prueba con 73 shaders con texturas nunca usados antes: 73 coinciden con el original
+  - [x] Shaders con varias pasadas: 9 de 11 coinciden con el original
+  - [ ] Shaders que mezclan su propia imagen anterior
 - [ ] **VR en Unity**
   - [x] Los dos ojos, en los dos modos de una sola pasada de Unity en PC
   - [x] Búfer de profundidad, para que jugadores y objetos puedan estar delante y detrás de las cosas
@@ -99,7 +103,7 @@ Una casilla se marca cuando está hecha y probada.
 - [ ] **1.0**
   - [x] Lista para el VRChat Creator Companion
   - [x] Documentación y una escena de demostración
-- [ ] **Después de la 1.0:** shaders con varias pasadas, una versión web
+- [ ] **Después de la 1.0:** una versión web
 
 ## Trabajar en el conversor
 

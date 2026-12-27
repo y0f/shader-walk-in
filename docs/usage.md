@@ -7,7 +7,7 @@ You need Unity 2022.3.22f1 and a VRChat world project with SDK 3.10.7 or a later
 ## Paste a shader
 
 1. Open `Tools > Shader walk-in > Open`.
-2. Paste the code of a shader with one pass and press **Convert**. On Shadertoy that is a shader with only an "Image" tab. If it also has a "Common" tab, paste that above it.
+2. Paste the code and press **Convert**. A shader with more tabs than "Image" goes in the tabs with the same names (see [several passes](#several-passes)).
 3. Look around in the preview: drag to look, WASD to walk.
 4. Fill in the author and licence. They are read from the comments when possible, stay with the shader and are shown in the world.
 5. Press **Put in the scene**. You get the shader around the spawn point, an invisible floor and a panel with sliders.
@@ -22,13 +22,26 @@ An error names the line in your code. The most common ones:
 | function '...' does not exist | Something is missing, often the "Common" tab. |
 | ... is used as two kinds of texture | The code reads one channel both as a flat image and as a cubemap. |
 
+## Several passes
+
+On Shadertoy a shader can have the tabs "Common" and "Buffer A" to "Buffer D". Paste each into the tab with the same name in the window. The example **Rain** shows how that looks.
+
+- **Channels:** under the code of every tab, Shadertoy shows what its four channels hold. That is not in the code. The window guesses that channel 0 is buffer A, channel 1 buffer B, and so on. Compare it for every tab and correct it there.
+- **Walk around in:** you walk around in the first pass that has a camera. What comes after it, such as a blur over the finished picture, is left out.
+- **Width of the buffers:** a buffer has its own size, whatever the resolution of the headset is. Wider is sharper and slower.
+- **Buffers in 16 bits:** faster, and safer on a Quest, where buffers of 32 bits may not be smoothed. Shaders that keep large or exact numbers in a buffer need 32.
+- Buffers go on at 60 steps a second at most. They are drawn on the computer of every visitor, so water or particles are not exactly the same for everybody.
+- Some shaders mix with their own last picture, to smooth it or to collect light. That picture cannot follow a head, so it stays black, and the window tells you. Those shaders can come out darker, grainy or plainly wrong.
+- A shader with buffers can be in a scene once: two of them would draw into the same textures.
+- Numbers that only a buffer uses do not become sliders. Change them in the code. Numbers in "Common" that the place uses too are shared with the buffers.
+
 ## Camera
 
 - **Start at second:** you start where the shader's own camera is at that moment.
 - **Level horizon:** keeps the ground flat when the camera of the shader looks down or tilts. If the world lies on its side, choose what is up.
 - **Ride along** (in the settings): follow the movement of the shader's own camera. This makes many people sick, so it is off.
 - **Shader units per metre:** how big the world is around you.
-- **Set the camera by hand:** choose the variable with the position, the one with the direction of the ray, and the line after which both are final.
+- **Set the camera by hand:** choose the variable with the position, the one with the direction of the ray, and the line after which both are final. With several passes, first open the tab that has the camera.
 
   ```glsl
   vec3 ro = vec3(0., 1., -4.);
@@ -45,7 +58,7 @@ Some numbers are needed before the shader runs, such as the size of an array or 
 
 The channels of the shader become slots in its settings. Until you fill them the shader gets noise, or a plain sky for a cubemap. The textures of Shadertoy are not included.
 
-A cubemap and a 3D texture look the same in the code. If the guess is wrong, choose the right one under **Textures**.
+A cubemap and a 3D texture look the same in the code. If the guess is wrong, choose the right one under **Channels**.
 
 ## Speed
 
@@ -82,7 +95,7 @@ place.SetQuality(0.7f, 64, false);          // resolution, most steps, automatic
 
 ## Limits
 
-- Only shaders with one pass. Buffers, sound, video, webcam, keyboard and mouse do nothing or are refused.
+- Sound, video, webcam, keyboard and mouse do nothing. The cubemap pass of Shadertoy is not supported.
 - Players are only hidden behind things when the depth of the shader is right. That works for most shaders that step along a ray. A shader that draws fog without a surface has no depth.
 - There is nothing to bump into: the floor is a flat, invisible box. Add colliders yourself.
 - Shadows and lights of Unity do not fall on the shader.

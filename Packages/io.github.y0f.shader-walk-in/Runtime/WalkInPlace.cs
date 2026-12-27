@@ -34,6 +34,10 @@ namespace WalkIn
         public RenderTexture picture0, picture1;
         [Tooltip("The same for Quest and phones, where a large picture costs time even when only a part of it is used.")] public RenderTexture questPicture0, questPicture1;
 
+        // the buffers of shaders with several passes, written by the editor. Reads are places in the list of buffers, four for every buffer and every place, or -1.
+        [HideInInspector] public int[] bufferPlaces = new int[0]; [HideInInspector] public Material[] bufferMaterials = new Material[0]; [HideInInspector] public int[] bufferReads = new int[0]; [HideInInspector] public int[] placeReads = new int[0];
+        [HideInInspector] public RenderTexture[] bufferFront = new RenderTexture[0]; [HideInInspector] public RenderTexture[] bufferBack = new RenderTexture[0];
+
         // the settings of the shaders, written by the editor: one row is one number
         [HideInInspector] public string[] rowNames = new string[0]; [HideInInspector] public string[] rowProperties = new string[0]; [HideInInspector] public int[] rowPlaces = new int[0];
         [HideInInspector] public int[] rowParts = new int[0]; [HideInInspector] public float[] rowMin = new float[0]; [HideInInspector] public float[] rowMax = new float[0]; [HideInInspector] public float[] rowStart = new float[0];
@@ -49,6 +53,7 @@ namespace WalkIn
         private float myResolution = 1; private int mySteps; private int myTarget; private bool myAutomatic;
 
         private Material[] materials; private int visible = -1, fadingOut = -1; private float fade = 1; private bool ready, restored, filling; private int page; private float[] applied, ownSpeed, ownStart, filled = new float[0];
+        private int[] steps; private float untilStep;
         private VRCPlayerApi me;
 
         // ---- automatic quality ----
@@ -59,6 +64,7 @@ namespace WalkIn
             me = Networking.LocalPlayer;
             materials = new Material[places.Length];
             ownSpeed = new float[places.Length];
+            steps = new int[places.Length];
             ownStart = new float[places.Length];
             for (int i = 0; i < places.Length; i++)
             {
@@ -83,6 +89,20 @@ namespace WalkIn
             applied = new float[rowStart.Length];
             for (int i = 0; i < applied.Length; i++)
                 applied[i] = rowStart[i];
+            // the materials of the buffers are files of the project and can be left with other values
+            for (int i = 0; i < rowPlaces.Length; i++)
+                for (int b = 0; b < bufferMaterials.Length; b++)
+                {
+                    if (bufferPlaces[b] != rowPlaces[i])
+                        continue;
+                    Material from = materials[rowPlaces[i]];
+                    if (rowParts[i] < 0)
+                        bufferMaterials[b].SetFloat(rowProperties[i], from.GetFloat(rowProperties[i]));
+                    else if (rowKinds[i] == 3)
+                        bufferMaterials[b].SetColor(rowProperties[i], from.GetColor(rowProperties[i]));
+                    else
+                        bufferMaterials[b].SetVector(rowProperties[i], from.GetVector(rowProperties[i]));
+                }
             ready = true;
             if (Networking.IsOwner(gameObject) && timeFrom == 0)
                 Begin();
@@ -280,13 +300,16 @@ namespace WalkIn
             if (rowPlaces[i] >= materials.Length)
                 return;
             Material m = materials[rowPlaces[i]];
-            int part = rowParts[i];
+            int part = rowParts[i], place = rowPlaces[i];
             float x = rowKinds[i] == 1 ? Mathf.Round(applied[i]) : applied[i];
             if (part < 0)
             {
                 m.SetFloat(rowProperties[i], x);
                 if (HasPicture(rowPlaces[i]))
                     pictureMaterials[rowPlaces[i]].SetFloat(rowProperties[i], x);
+                for (int b = 0; b < bufferMaterials.Length; b++)
+                    if (bufferPlaces[b] == place)
+                        bufferMaterials[b].SetFloat(rowProperties[i], x);
                 return;
             }
             if (rowKinds[i] == 3)
@@ -296,6 +319,9 @@ namespace WalkIn
                 m.SetColor(rowProperties[i], c);
                 if (HasPicture(rowPlaces[i]))
                     pictureMaterials[rowPlaces[i]].SetColor(rowProperties[i], c);
+                for (int b = 0; b < bufferMaterials.Length; b++)
+                    if (bufferPlaces[b] == place)
+                        bufferMaterials[b].SetColor(rowProperties[i], c);
                 return;
             }
             Vector4 v = m.GetVector(rowProperties[i]);
@@ -303,6 +329,9 @@ namespace WalkIn
             m.SetVector(rowProperties[i], v);
             if (HasPicture(rowPlaces[i]))
                 pictureMaterials[rowPlaces[i]].SetVector(rowProperties[i], v);
+            for (int b = 0; b < bufferMaterials.Length; b++)
+                if (bufferPlaces[b] == place)
+                    bufferMaterials[b].SetVector(rowProperties[i], v);
         }
         private bool HasPicture(int i)
         {
@@ -347,8 +376,63 @@ namespace WalkIn
                 Follow();
                 ShowPage();
             }
+            // the buffers go on at 60 steps a second at most, whatever the frame rate is, and stand still with the time
+            untilStep -= Time.deltaTime;
+            if (steps[visible] < 2 || untilStep <= 0 && syncedSpeed != 0)
+            {
+                untilStep = Mathf.Max(untilStep + 1f / 60, 0);
+                StepBuffers(visible);
+            }
             if (myAutomatic)
                 Measure(Time.unscaledDeltaTime);
+        }
+
+        /// <summary>Draws the buffers of a place once. A buffer that reads itself or a later one sees the picture of the step before.</summary>
+        private void StepBuffers(int place)
+        {
+            bool any = false;
+            for (int b = 0; b < bufferMaterials.Length; b++)
+            {
+                if (bufferPlaces[b] != place)
+                    continue;
+                if (!any)
+                    steps[place]++;
+                any = true;
+                Material m = bufferMaterials[b];
+                if (steps[place] == 1)
+                {
+                    // nothing of the last visit, or of the editor
+                    m.SetFloat("_TimeSynced", 1);
+                    VRCGraphics.Blit(Texture2D.blackTexture, bufferFront[b]);
+                }
+            }
+            if (!any)
+                return;
+            for (int b = 0; b < bufferMaterials.Length; b++)
+            {
+                if (bufferPlaces[b] != place)
+                    continue;
+                Material m = bufferMaterials[b];
+                m.SetFloat("_TimeOffset", materials[place].GetFloat("_TimeOffset"));
+                Bind(m, place, bufferReads, b);
+                VRCGraphics.Blit(null, bufferBack[b], m);
+                RenderTexture drawn = bufferBack[b];
+                bufferBack[b] = bufferFront[b];
+                bufferFront[b] = drawn;
+            }
+            Bind(materials[place], place, placeReads, place);
+            if (HasPicture(place))
+                Bind(pictureMaterials[place], place, placeReads, place);
+        }
+        private void Bind(Material m, int place, int[] reads, int at)
+        {
+            m.SetFloat("_Step", steps[place]);
+            for (int c = 0; c < 4; c++)
+            {
+                int b = reads[at * 4 + c];
+                if (b >= 0)
+                    m.SetTexture("iChannel" + c, bufferFront[b]);
+            }
         }
 
         // ---- quality ----

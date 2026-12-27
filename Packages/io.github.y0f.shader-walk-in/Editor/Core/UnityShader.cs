@@ -19,7 +19,9 @@ namespace WalkIn
             /// <summary>Draws the shader's own camera ray into a small picture. Unity reads the camera properties from that.</summary>
             Probe,
             /// <summary>Draws the view of one eye into a picture of a lower resolution, with the distance in alpha. The place shows that picture.</summary>
-            Picture
+            Picture,
+            /// <summary>A buffer of a shader with several passes. It has no camera and is drawn again for every step.</summary>
+            Buffer
         }
 
         /// <summary>note: goes on top of the file as a comment, such as the author and the licence.</summary>
@@ -28,9 +30,9 @@ namespace WalkIn
             settings = settings ?? new Setting[0];
             var live = settings.Where(s => s.Live).ToList();
             // at the end, so that the numbers of the lines stay the same
-            string kinds = textures == null ? "" : string.Concat(textures.Select((t, i) => string.IsNullOrEmpty(t) ? "" : "\n#pragma iChannel" + i + " " + t));
-            var swap = CameraSwap.Run(Settings.Apply(glsl, settings) + kinds, manual);
-            string code = Hlsl.Convert(CameraSwap.Prelude + swap.Code + kinds, live.ToDictionary(s => s.Name, Start));
+            string kinds = Passes.Pragmas(textures), plain = Settings.Apply(glsl, settings) + kinds;
+            var start = live.ToDictionary(s => s.Name, Start);
+            string code = kind == Kind.Buffer ? Hlsl.Convert(plain, start) : Hlsl.Convert(CameraSwap.Prelude + CameraSwap.Run(plain, manual).Code + kinds, start);
             var b = new StringBuilder();
             foreach (var line in note.Replace("\r", "").Split('\n'))
                 if (line.Trim() != "")
@@ -44,12 +46,12 @@ namespace WalkIn
             {
                 string t = Hlsl.Channel(code, i);
                 if (t != null)
-                    b.Append($"        [WalkInChannel] iChannel{i} (\"Channel {i}\", {t}) = \"gray\" {{}}\n        [HideInInspector] wi_storediChannel{i} (\"Channel {i} was stored as sRGB\", Float) = 0\n");
+                    b.Append($"        [WalkInChannel] iChannel{i} (\"Channel {i}\", {t}) = \"black\" {{}}\n        [HideInInspector] wi_storediChannel{i} (\"Channel {i} was stored as sRGB\", Float) = 0\n");
             }
-            b.Append(Properties).Append("    }\n    SubShader\n    {\n").Append(kind == Kind.Walk ? WalkState : FlatState).Append("        Pass\n        {\n            HLSLPROGRAM\n").Append(kind != Kind.Probe ? "#pragma shader_feature_local WI_RIDE\n" : "").Append(Top);
+            b.Append(Properties).Append("    }\n    SubShader\n    {\n").Append(kind == Kind.Walk ? WalkState : FlatState).Append("        Pass\n        {\n            HLSLPROGRAM\n").Append(kind == Kind.Walk || kind == Kind.Picture ? "#pragma shader_feature_local WI_RIDE\n" : "").Append(Top);
             foreach (var s in live)
                 b.Append(s.Type.StartsWith("vec") ? "float4 " : "float ").Append(s.Property).Append(";\n");
-            return b.Append(Hlsl.Prelude).Append(code).Append('\n').Append(Host.Replace("CHANNELS", Sizes(code))).Append(kind == Kind.Walk ? Shared + Walk : kind == Kind.Probe ? Probe : Shared + Picture).Append("            ENDHLSL\n        }\n    }\n}\n").ToString();
+            return b.Append(Hlsl.Prelude).Append(code).Append('\n').Append(Host.Replace("CHANNELS", Sizes(code)).Replace("wi_coord = gl_FragCoord;", kind == Kind.Buffer ? "" : "wi_coord = gl_FragCoord;")).Append(kind == Kind.Walk ? Shared + Walk : kind == Kind.Probe ? Probe : kind == Kind.Buffer ? Buffer : Shared + Picture).Append("            ENDHLSL\n        }\n    }\n}\n").ToString();
         }
 
         static string Sizes(string code) => string.Concat(Enumerable.Range(0, 4).Select(i => new { i, kind = Hlsl.Channel(code, i) }).Where(c => c.kind != null)
@@ -110,6 +112,8 @@ namespace WalkIn
         [Header(Fading to another shader)]
         _Fade (""How much is visible"", Range(0, 1)) = 1
         [ToggleUI] _FadeFlip (""The other half"", Float) = 0
+        [HideInInspector] _Step (""Steps of the buffers so far"", Float) = 0
+        [HideInInspector] _StepSize (""Size of the buffers"", Vector) = (0, 0, 0, 0)
         [HideInInspector] _TimeSynced (""Time comes from a script"", Float) = 0
         [HideInInspector] _Eye (""Camera position"", Vector) = (0, 0, 0, 0)
         [HideInInspector] _EyeStart (""Start of the middle ray"", Vector) = (0, 0, 0, 0)
@@ -134,8 +138,8 @@ namespace WalkIn
 #include ""UnityCG.cginc""
 static float3 iResolution; static float iTime, iTimeDelta, iFrameRate, iSampleRate; static int iFrame; static float4 iMouse, iDate, gl_FragCoord;
 static float iChannelTime[4]; static float3 iChannelResolution[4];
-float _WorldScale, _TimeSpeed, _TimeOffset, _TimeSynced, _RayLength, _ScreenEffects, _MaxSteps, _MirrorSteps, _ViewDistance, _Fade, _FadeFlip, _VRChatMirrorMode, _VRChatCameraMode;
-float4 _Eye, _EyeStart, _Right, _Up, _Forward, _FarColor, _Size;
+float _WorldScale, _TimeSpeed, _TimeOffset, _TimeSynced, _RayLength, _ScreenEffects, _MaxSteps, _MirrorSteps, _ViewDistance, _Fade, _FadeFlip, _VRChatMirrorMode, _VRChatCameraMode, _Step;
+float4 _StepSize, _Eye, _EyeStart, _Right, _Up, _Forward, _FarColor, _Size;
 float4 wi_color(float4 c)
 {
 #ifndef UNITY_COLORSPACE_GAMMA
@@ -159,7 +163,8 @@ float4 wi_stored(float4 c, float srgb) { if (srgb > 0.5) c = wi_color(c); return
 float4 wi_draw(float2 pixel, float2 size)
 {
     iTime = (_TimeSynced > 0.5 ? 0 : _Time.y * _TimeSpeed) + _TimeOffset;
-    iResolution = float3(size, 1); iTimeDelta = unity_DeltaTime.x; iFrameRate = 60; iSampleRate = 44100; iFrame = (int)(iTime * 60);
+    iResolution = float3(size, 1); iTimeDelta = unity_DeltaTime.x; iFrameRate = 60; iSampleRate = 44100; iFrame = _Step > 0 ? (int)_Step - 1 : (int)(iTime * 60);
+    if (_Step > 0) iTimeDelta = 1 / 60.0;
     iMouse = 0; iDate = float4(2026, 0, 1, iTime); for (int i = 0; i < 4; i++) { iChannelTime[i] = iTime; iChannelResolution[i] = 0; }CHANNELS
     gl_FragCoord = float4(pixel, 0.5, 1); wi_coord = gl_FragCoord; float4 color = float4(0, 0, 0, 1);
     mainImage(color, pixel); return color;
@@ -179,6 +184,8 @@ float4 wi_view(float3 eye, float3 ray, float2 pixel, float2 size, float3 moved, 
 {
     wi_mode = 2; wi_rayO = _Eye.xyz + moved + wi_turn(eye) * _WorldScale; wi_rayD = wi_turn(ray) * _RayLength; wi_limit = (int)steps; wi_far = _ViewDistance * _WorldScale;
     // a vignette or a frame would hang in front of the eyes, so every pixel is the middle one
+    // a shader that looks something up in a buffer counts in the pixels of that buffer
+    if (_ScreenEffects < 0.5 && _StepSize.x > 0) size = _StepSize.xy;
     if (_ScreenEffects < 0.5) pixel = floor(size * 0.5) + 0.5;
     float3 color = saturate(wi_draw(pixel, size).rgb);
     // a ray that got to the distance where the shader gives up ran into nothing: the sky
@@ -267,6 +274,10 @@ float4 wi_frag(float4 pos : SV_POSITION, float2 at : TEXCOORD0) : SV_Target
     wi_mode = 1; wi_draw(_Size.xy * 0.5 + side * _Size.y * 0.25, _Size.xy);
     return at.y < 0.5 ? float4(wi_seenO, wi_gotO ? 1 : 0) : float4(wi_seenD, wi_gotD ? 1 : 0);
 }
+";
+        const string Buffer =
+@"float4 wi_vert(float4 vertex : POSITION, float2 uv : TEXCOORD0, out float2 at : TEXCOORD0) : SV_POSITION { at = uv; return UnityObjectToClipPos(vertex); }
+float4 wi_frag(float4 pos : SV_POSITION, float2 at : TEXCOORD0) : SV_Target { return wi_draw(floor(at * _StepSize.xy) + 0.5, _StepSize.xy); }
 ";
         // Only the lower left part of the picture is used, so that the resolution can change every frame without a new picture.
         const string Picture =
