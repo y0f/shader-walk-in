@@ -486,7 +486,14 @@ namespace WalkIn
                 }
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    floor = GUILayout.Toggle(floor, "Invisible floor");
+                    int shape = EditorGUILayout.Popup((int)source.shape, Shapes, GUILayout.Width(130));
+                    if (shape != (int)source.shape)
+                    {
+                        source.shape = (WalkInSource.Shape)shape;
+                        EditorUtility.SetDirty(source);
+                    }
+                    if (shape == 0)
+                        floor = GUILayout.Toggle(floor, "Invisible floor");
                     panel = GUILayout.Toggle(panel, "Settings panel");
                     GUILayout.FlexibleSpace();
                     if (GUILayout.Button("Save", GUILayout.Width(80), GUILayout.Height(28)))
@@ -500,6 +507,7 @@ namespace WalkIn
             }
             GUILayout.Space(4);
         }
+        static readonly GUIContent[] Shapes = { new GUIContent("Whole world", "The shader is everywhere around you."), new GUIContent("Window", "A frame in your own world, with the world of the shader behind it."), new GUIContent("Model in a box", "What the camera of the shader looks at, in a box that you can walk around.") };
         public static string Speed(float ms) => $"{ms:0.0} ms for both eyes of a Quest 3 at full resolution, on this graphics card. " + (ms > 11 ? "Too slow for 90 fps here: lower the resolution or the steps." : ms > 6 ? "Little room left for the rest of the world." : "Fine for this card, slower cards need more.");
         bool Save()
         {
@@ -581,6 +589,7 @@ namespace WalkIn
             }
             if (box == null)
                 box = Builder.NewBox();
+            material.SetFloat("_Shape", 0);
             material.SetFloat("_TimeSynced", 1);
             material.SetFloat("_TimeOffset", source.startTime + time);
             preview.BeginPreview(r, GUIStyle.none);

@@ -45,7 +45,7 @@ namespace WalkIn
         [HideInInspector] public int rowsKey; // differs when the rows are not the same, such as after an upload for only one platform
         [HideInInspector] public float[] presets = new float[0]; // one after the other, each as long as there are rows
 
-        [HideInInspector] public Text title, credit, pageText, status; [HideInInspector] public Slider[] sliders = new Slider[0]; [HideInInspector] public Text[] labels = new Text[0];
+        [HideInInspector] public Text title, credit, pageText, status; [HideInInspector] public GameObject nextShader, nextLook; [HideInInspector] public Slider[] sliders = new Slider[0]; [HideInInspector] public Text[] labels = new Text[0];
 
         // what everybody sees
         [UdonSynced] private double timeFrom; [UdonSynced] private float timeAt; [UdonSynced] private float syncedSpeed = 1; [UdonSynced] private int shown; [UdonSynced] private double shownSince; [UdonSynced] private float[] values = new float[0]; [UdonSynced] private int valuesKey;
@@ -104,6 +104,10 @@ namespace WalkIn
                         bufferMaterials[b].SetVector(rowProperties[i], from.GetVector(rowProperties[i]));
                 }
             ready = true;
+            if (nextShader != null)
+                nextShader.SetActive(places.Length > 1);
+            if (nextLook != null)
+                nextLook.SetActive(rowStart.Length > 0 && presets.Length >= rowStart.Length);
             if (Networking.IsOwner(gameObject) && timeFrom == 0)
                 Begin();
             Follow();
@@ -495,7 +499,7 @@ namespace WalkIn
                 if (level < Levels - 1)
                 {
                     int to = level + (average > want * 1.6f && level < Levels - 2 ? 2 : 1);
-                    while (to < 5 && Detail(to) > Detail(level) * 0.95f)
+                    while (to < 6 && Detail(to) > Detail(level) * 0.95f)
                         to++; // the size of the picture is limited, so on a large screen some levels look the same
                     SetLevel(to);
                 }
@@ -543,7 +547,9 @@ namespace WalkIn
         {
             VRCCameraSettings view = VRCCameraSettings.ScreenCamera;
             float share = myResolution * Lower(l);
-            if (!Utilities.IsValid(view) || picture0 == null)
+            if (!HasPicture(visible))
+                return 1; // a window or a model has no resolution of its own
+            if (!Utilities.IsValid(view))
                 return share;
             float screen = Mathf.Sqrt((float)view.PixelWidth * view.PixelHeight), margin = view.StereoEnabled ? pictureMargin : 1.01f;
             return Mathf.Abs(share - 1) < 0.01f ? screen : Mathf.Min(screen * share, picture0.width / margin);

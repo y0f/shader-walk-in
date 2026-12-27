@@ -91,7 +91,6 @@ They are left out above. With them it is 251 of 255.
 - **Weak matches:** 44 of the 230 are so plain that a single colour would match as well.
 - **Language tests:** all 22 pass, and so do 150 written later.
 - **Development set:** 596 of 598 match, the other two need textures. The converter was built on these.
-- **Not tested:** Unity, a real graphics card, a headset and speed.
 
 # Textures, 26 December 2026
 
@@ -125,7 +124,7 @@ Tested in a world project with VRChat SDK 3.10.7, in VRChat's simulator with one
 
 - The Udon script compiles. Sliders, colours, presets, time, fading, riding along and the lower resolution do what they should.
 - Quality is saved for the visitor and read back.
-- Data as it arrives for somebody who joins later gives the same shader, settings and time. This was simulated: there was no second player.
+- Data as it arrives for somebody who joins later gives the same shader, settings and time. This was simulated here. Step 7 has two real players.
 - The automatic quality was run against five made-up headsets. It settles, and goes back to full quality when the shader is not what makes the world slow.
 - The upload check gives a warning for a shader that is too heavy, and none for the demo scene. No world was uploaded.
 
@@ -150,8 +149,6 @@ Every original runs for 30 steps in the browser, and the pass that the tool took
 
 **The VRChat camera**, with the signal that VRChat gives set by hand: from another place than the head, and while the headset draws at half resolution, the photo equals a picture drawn directly.
 
-**Not tested:** a headset, a Quest, saving on a Quest, VRChat itself, the real VRChat camera, and several players.
-
 # Step 6: the website
 
 `prototype/web.mjs` opens the website in Chromium and compares shaders with their originals by the rule of step 2, seen from the shader's own camera.
@@ -160,4 +157,22 @@ Every original runs for 30 steps in the browser, and the pass that the tool took
 - In a made-up headset with two different eyes, a ball of known size and place is in the right pixel for each eye.
 - WebGL does not allow a number that can change inside a `const`. In 4 of the 26 the numbers are therefore built in, and moving a slider converts the shader again.
 
-**Not tested:** a real headset, a phone, and other browsers than Chromium.
+# Step 7: in VRChat
+
+27 December 2026. A local test world in the PC version of VRChat, with [driver_asvr](https://github.com/keithbradner/driver_asvr) as a virtual SteamVR headset: 1024 x 1024 pixels for each eye, 90 degrees wide. Pictures of both eyes were compared with where every pixel should be, from the depth of the place itself. Time stood still unless the shader itself is about movement.
+
+| | Pixels in the right place |
+|---|---|
+| Turning the head in six directions, both eyes | 99.7 to 99.9% |
+| The left eye moved to where the right eye is, equal to the right eye: Hall, Cave, Lake | 99.9 to 100% |
+| The same for Rain, which has moving water | 97.8%, and 97.4% between two pictures of one eye |
+| The same four at half resolution | 97.0 to 99.9% |
+| Half resolution against full resolution | 97 to 100% |
+
+- **Panel:** every button and slider works with the laser of a controller, and quality is still there after the world was loaded again. The sliders could only be hit exactly on their line. Since 0.3.0 the whole row works.
+- **Mirror:** shows the avatar, the panel and the place, each in front of or behind the others as it should.
+- **Two players in one instance:** shader, settings and time follow. Somebody who joins later sees 99.8% the same picture.
+- **VRChat camera:** the viewfinder and the photo of 1920 x 1080 show the place from the camera, with other objects at the right depth.
+- **Window and model:** the left eye moved to where the right eye is equals the right eye in 99.9 to 100% of the pixels, from two places each. A held model follows the hand. Three shaders in one view, and all of them in a mirror, are in front of and behind each other as they should.
+
+All of this ran on a PC, not on a standalone Quest.

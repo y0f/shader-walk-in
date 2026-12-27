@@ -24,7 +24,7 @@ namespace WalkIn
         // ---- the shader's own camera ----
         public sealed class View
         {
-            public Vector3 Eye, Start, Right, Up, Forward; public float Length, Tan; public bool Flat, Moves;
+            public Vector3 Eye, Start, Right, Up, Forward, Look; public float Length, Tan; public bool Flat, Moves;
         }
 
         /// <summary>Draws the shader's own camera ray in the middle and at four sides, and works out the camera from that.</summary>
@@ -66,7 +66,7 @@ namespace WalkIn
             var o = Enumerable.Range(0, 5).Select(i => new Vector3(c[i].r, c[i].g, c[i].b)).ToArray();
             var d = Enumerable.Range(5, 5).Select(i => new Vector3(c[i].r, c[i].g, c[i].b)).ToArray();
             var n = d.Select(x => x.normalized).ToArray();
-            var v = new View { Eye = o[0], Start = o[0], Forward = n[0], Length = d[0].magnitude };
+            var v = new View { Eye = o[0], Start = o[0], Forward = n[0], Look = n[0], Length = d[0].magnitude };
             Vector3 r = n[1] - n[3], u = n[2] - n[4];
             if (float.IsNaN(r.sqrMagnitude + u.sqrMagnitude + o[0].sqrMagnitude) || r.magnitude < 1e-4f || u.magnitude < 1e-4f)
             {
@@ -230,6 +230,12 @@ namespace WalkIn
             Textures.Fill(s.material, true, r.Reads);
             SaveBuffers(s, r, at, rename);
             SetCamera(s, r);
+            if (values != null)
+            {
+                // the window keeps working with its own copy
+                values.SetFloat("_WorldScale", s.material.GetFloat("_WorldScale"));
+                values.SetVector("_BoxMiddle", s.material.GetVector("_BoxMiddle"));
+            }
             Match(s.picture, s.material);
             EditorUtility.SetDirty(s);
             AssetDatabase.SaveAssets();
@@ -296,9 +302,55 @@ namespace WalkIn
                         b.Step(s.material, s.startTime);
                 var v = Aim(s, probe, s.material);
                 Apply(v, s.material);
+                Fit(s, v);
                 return v;
             }
             finally { Object.DestroyImmediate(probe); }
+        }
+        /// <summary>Tells the material what it is shown as. The box of a model goes around what the shader's own camera looks at, and shows as much of it as that camera does.</summary>
+        static void Fit(WalkInSource s, View v)
+        {
+            var m = s.material;
+            m.SetFloat("_Shape", (int)s.shape);
+            bool boxed = m.GetVector("_BoxMiddle") != Vector4.zero;
+            if (boxed == (s.shape == WalkInSource.Shape.Model))
+                return;
+            m.SetFloat("_WorldScale", 1);
+            m.SetVector("_BoxMiddle", Vector4.zero);
+            if (boxed)
+                return;
+            float d = MiddleDistance(s.picture, m, v);
+            if (d <= 0)
+                throw new ShaderException(0, "nothing solid was found in the middle of the picture, so there is nothing to put a box around. Try another second to start at, or show it as a window.");
+            m.SetFloat("_WorldScale", 2 * v.Tan * d / ModelSize.y);
+            m.SetVector("_BoxMiddle", v.Look * d);
+        }
+        /// <summary>How far away the things in the middle of the first view are, in units of the shader, or 0 when there is only sky.</summary>
+        static float MiddleDistance(Material picture, Material values, View v)
+        {
+            const int n = 32;
+            var m = new Material(picture);
+            var rt = RenderTexture.GetTemporary(n, n, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
+            var t = new Texture2D(n, n, TextureFormat.RGBAFloat, false, true);
+            var old = RenderTexture.active;
+            try
+            {
+                m.CopyPropertiesFromMaterial(values);
+                m.SetFloat("_Shape", 0);
+                m.SetFloat("_TimeSynced", 1);
+                m.SetFloat("_Picture", 1);
+                m.SetVector("_PictureSize", new Vector4(n, n, 0, 0));
+                m.SetVector("_PictureTan", new Vector4(v.Tan * .3f, v.Tan * .3f, 0, 0));
+                m.SetVector("_PictureEye", Vector4.zero);
+                var look = new Vector3(Vector3.Dot(v.Look, v.Right), Vector3.Dot(v.Look, v.Up), Vector3.Dot(v.Look, v.Forward));
+                m.SetMatrix("_PictureTurn", Matrix4x4.Rotate(Quaternion.Inverse(Quaternion.LookRotation(look, Mathf.Abs(look.y) > .99f ? Vector3.forward : Vector3.up))));
+                Graphics.Blit(Texture2D.whiteTexture, rt, m);
+                RenderTexture.active = rt;
+                t.ReadPixels(new Rect(0, 0, n, n), 0, 0);
+                var far = t.GetPixels().Select(c => c.a).Where(a => a > 0).OrderBy(a => a).ToArray();
+                return far.Length < n * n / 5 ? 0 : far[far.Length / 2];
+            }
+            finally { RenderTexture.active = old; RenderTexture.ReleaseTemporary(rt); Object.DestroyImmediate(t); Object.DestroyImmediate(m); }
         }
         public static View Aim(WalkInSource s, Shader probe, Material values)
         {
@@ -366,12 +418,14 @@ namespace WalkIn
             var spawn = Object.FindObjectOfType<VRCSceneDescriptor>();
             if (spawn != null && spawn.spawns != null && spawn.spawns.Length > 0 && spawn.spawns[0] != null)
                 root.transform.SetPositionAndRotation(spawn.spawns[0].position, Quaternion.Euler(0, spawn.spawns[0].eulerAngles.y, 0));
+            bool world = sources[0].shape == WalkInSource.Shape.World;
+            OneShape(sources);
             place.places = sources.Select(s => Add(s, root.transform)).ToArray();
             place.picture0 = PictureTexture("Left eye");
             place.picture1 = PictureTexture("Right eye");
             place.questPicture0 = PictureTexture("Left eye, Quest", QuestPictureSize);
             place.questPicture1 = PictureTexture("Right eye, Quest", QuestPictureSize);
-            if (floor)
+            if (floor && world)
             {
                 var f = new GameObject("Floor, invisible");
                 f.transform.SetParent(root.transform, false);
@@ -389,7 +443,7 @@ namespace WalkIn
             return place;
         }
         /// <summary>The shaders that come with the package.</summary>
-        public static readonly string[] Examples = { "Hall", "Cave", "Lake", "Rain" };
+        public static readonly string[] Examples = { "Hall", "Cave", "Lake", "Rain", "Island" };
         public static WalkInSource Example(string name)
         {
             var s = ScriptableObject.CreateInstance<WalkInSource>();
@@ -432,13 +486,27 @@ namespace WalkIn
 
         /// <summary>The camera of the shader is at the height of the eyes of someone who stands on the floor.</summary>
         const float EyeHeight = 1.6f;
+        static readonly Vector3 WindowSize = new Vector3(1.92f, 1.08f, .05f), ModelSize = new Vector3(.8f, .5f, .8f);
+        static void OneShape(IEnumerable<WalkInSource> sources)
+        {
+            if (sources.Select(s => s.shape).Distinct().Count() > 1)
+                throw new InvalidOperationException("the shaders of one place have to be shown in the same way: all as the world, all as a window or all as a model.");
+        }
+        /// <summary>The box that a shader is drawn on, with its size and place in the scene.</summary>
+        static void Stand(MeshRenderer r, WalkInSource s)
+        {
+            bool world = s.shape == WalkInSource.Shape.World;
+            r.GetComponent<MeshFilter>().sharedMesh = world ? Box() : Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+            r.transform.localPosition = world ? new Vector3(0, EyeHeight, 0) : s.shape == WalkInSource.Shape.Window ? new Vector3(0, 1.5f, 2) : new Vector3(0, 1.1f, 1.2f);
+            r.transform.localScale = world ? Vector3.one : s.shape == WalkInSource.Shape.Window ? WindowSize : ModelSize;
+        }
         static MeshRenderer Add(WalkInSource s, Transform root)
         {
             var g = new GameObject(s.title == "" ? "Shader" : s.title);
             g.transform.SetParent(root, false);
-            g.transform.localPosition = new Vector3(0, EyeHeight, 0);
-            g.AddComponent<MeshFilter>().sharedMesh = Box();
+            g.AddComponent<MeshFilter>();
             var r = g.AddComponent<MeshRenderer>();
+            Stand(r, s);
             r.sharedMaterial = s.material;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
@@ -518,7 +586,8 @@ namespace WalkIn
             if (changed)
                 p.presets = new float[0];
             p.rowsKey = props.Select((x, i) => x + places[i] + "," + parts[i]).Aggregate(17, (h, x) => x.Aggregate(h, (k, c) => unchecked(k * 31 + c)));
-            p.pictureMaterials = sources.Select(s => s.picture).ToArray();
+            // a box covers a part of the view, so drawing the whole view first would cost more
+            p.pictureMaterials = sources.Select(s => s.shape == WalkInSource.Shape.World ? s.picture : null).ToArray();
             p.credits = sources.Select(s => s.Credit).ToArray();
             RefreshBuffers(p, sources);
             p.rowNames = names.ToArray();
@@ -555,6 +624,9 @@ namespace WalkIn
                 if (all.Any(x => x == null))
                     continue;
                 Record(p, "Refresh shader");
+                for (int i = 0; i < all.Count; i++)
+                    if (all[i] == s && (p.places[i].GetComponent<MeshFilter>().sharedMesh.name == "Box") != (s.shape == WalkInSource.Shape.World))
+                        Stand(p.places[i], s);
                 Refresh(p, all);
                 UdonSharpEditorUtility.CopyProxyToUdon(p);
                 EditorUtility.SetDirty(p);
@@ -568,7 +640,14 @@ namespace WalkIn
             OneOwner(p, new[] { extra });
             Record(p, "Add shader");
             sources.Add(extra);
+            OneShape(sources);
             var added = Add(extra, p.transform);
+            if (extra.shape != WalkInSource.Shape.World)
+            {
+                var first = p.places[0].transform;
+                added.transform.SetPositionAndRotation(first.position, first.rotation);
+                added.transform.localScale = first.localScale;
+            }
             Undo.RegisterCreatedObjectUndo(added.gameObject, "Add shader");
             p.places = p.places.Concat(new[] { added }).ToArray();
             Refresh(p, sources);
@@ -663,6 +742,8 @@ namespace WalkIn
                 labels.Add(Write("Label " + (i + 1), back, 40, y, w - 80, 40, 26));
                 var r = Box("Slider " + (i + 1), back, 40, y + 42, w - 80, 36);
                 var s = r.gameObject.AddComponent<Slider>();
+                // a laser has to hit the row, not the thin line in it
+                Fill(r, Color.clear).raycastPadding = new Vector4(0, -8, 0, -16);
                 var line = Box("Line", r, 0, 13, w - 80, 10);
                 Fill(line, new Color(1, 1, 1, .18f));
                 var area = Box("Area", r, 0, 0, w - 80, 36);
@@ -703,6 +784,10 @@ namespace WalkIn
                 button.navigation = nav;
                 UnityEventTools.AddStringPersistentListener(button.onClick, send, events[i]);
                 Write("Text", b, 0, 0, 171, 62, 25, TextAnchor.MiddleCenter, names[i]);
+                if (i == 1)
+                    p.nextShader = b.gameObject;
+                if (i == 2)
+                    p.nextLook = b.gameObject;
             }
             p.credit = Write("Credit", back, 40, foot + 74, w - 80, 84, 19);
             p.status = Write("Status", back, 40, foot + 156, w - 80, 30, 18);
@@ -735,6 +820,7 @@ namespace WalkIn
             var pixel = new Texture2D(1, 1, TextureFormat.RGBA32, false);
             var box = NewBox();
             var copy = new Material(m);
+            copy.SetFloat("_Shape", 0); // a box is at its heaviest when it fills the view
             copy.SetFloat("_TimeSynced", 1);
             copy.SetFloat("_TimeOffset", time);
             var proj = Matrix4x4.Perspective(96, (float)w / h, .05f, 1000);

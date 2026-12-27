@@ -99,7 +99,9 @@ namespace WalkIn
 
         const string Properties =
 @"        [Header(Place)]
+        [HideInInspector] _Shape (""Show as"", Float) = 0
         _WorldScale (""Shader units per metre"", Float) = 1
+        [HideInInspector] _BoxMiddle (""Middle of the box, from its camera"", Vector) = (0, 0, 0, 0)
         _TimeSpeed (""Time speed"", Float) = 1
         _TimeOffset (""Time offset"", Float) = 0
         [Toggle(WI_RIDE)] _Ride (""Ride along with its camera"", Float) = 0
@@ -138,8 +140,8 @@ namespace WalkIn
 #include ""UnityCG.cginc""
 static float3 iResolution; static float iTime, iTimeDelta, iFrameRate, iSampleRate; static int iFrame; static float4 iMouse, iDate, gl_FragCoord;
 static float iChannelTime[4]; static float3 iChannelResolution[4];
-float _WorldScale, _TimeSpeed, _TimeOffset, _TimeSynced, _RayLength, _ScreenEffects, _MaxSteps, _MirrorSteps, _ViewDistance, _Fade, _FadeFlip, _VRChatMirrorMode, _VRChatCameraMode, _Step;
-float4 _StepSize, _Eye, _EyeStart, _Right, _Up, _Forward, _FarColor, _Size;
+float _WorldScale, _TimeSpeed, _TimeOffset, _TimeSynced, _RayLength, _ScreenEffects, _MaxSteps, _MirrorSteps, _ViewDistance, _Fade, _FadeFlip, _VRChatMirrorMode, _VRChatCameraMode, _Step, _Shape;
+float4 _StepSize, _BoxMiddle, _Eye, _EyeStart, _Right, _Up, _Forward, _FarColor, _Size;
 float4 wi_color(float4 c)
 {
 #ifndef UNITY_COLORSPACE_GAMMA
@@ -179,10 +181,13 @@ float3 wi_linear(float3 c)
 #endif
     return c;
 }
+static float wi_room = 0; // where the box of a model ends, in metres
 // Colour in the numbers of the author, and the distance in metres. A distance of 0 means that nothing is there.
 float4 wi_view(float3 eye, float3 ray, float2 pixel, float2 size, float3 moved, float steps)
 {
     wi_mode = 2; wi_rayO = _Eye.xyz + moved + wi_turn(eye) * _WorldScale; wi_rayD = wi_turn(ray) * _RayLength; wi_limit = (int)steps; wi_far = _ViewDistance * _WorldScale;
+    if (_Shape > 0.5) wi_rayO += _BoxMiddle.xyz;
+    if (wi_room > 0 && (wi_far <= 0 || wi_far > wi_room * _WorldScale)) wi_far = wi_room * _WorldScale;
     // a vignette or a frame would hang in front of the eyes, so every pixel is the middle one
     // a shader that looks something up in a buffer counts in the pixels of that buffer
     if (_ScreenEffects < 0.5 && _StepSize.x > 0) size = _StepSize.xy;
@@ -207,6 +212,9 @@ wi_v2f wi_vert(wi_in v)
 #endif
     return o;
 }
+// A box counts in metres of the world, whatever its own size is. The world around you follows the size of its object.
+static float3 wi_scale = 1;
+float4 wi_clip(float3 p) { return UnityObjectToClipPos(float4(p / wi_scale, 1)); }
 // The picture was drawn from where the eye was a moment ago, so look up the direction. The distance comes from one pixel: a mix of near and far is neither.
 bool wi_shown(float3 ray, out float4 seen)
 {
@@ -217,14 +225,15 @@ bool wi_shown(float3 ray, out float4 seen)
     bool right = false;
 #endif
     float3 v = mul((float3x3)(right ? _Picture1Turn : _Picture0Turn), ray); float2 at = v.xy / (v.z * _PictureTan.xy) * 0.5 + 0.5;
-    if (_Picture <= 0 || _VRChatMirrorMode > 0.5 || _VRChatCameraMode > 0.5 || v.z <= 0 || any(at < 0) || any(at > 1)) return false;
+    if (_Picture <= 0 || _Shape > 0.5 || _VRChatMirrorMode > 0.5 || _VRChatCameraMode > 0.5 || v.z <= 0 || any(at < 0) || any(at > 1)) return false;
     float2 size = floor(_Picture0_TexelSize.zw * _Picture), p = at * size, one = _Picture0_TexelSize.xy; float4 smooth = float4(clamp(p, 0.5, size - 0.5) * one, 0, 0), exact = float4((min(floor(p), size - 1) + 0.5) * one, 0, 0);
     seen = right ? float4(tex2Dlod(_Picture1, smooth).rgb, tex2Dlod(_Picture1, exact).a) : float4(tex2Dlod(_Picture0, smooth).rgb, tex2Dlod(_Picture0, exact).a); return true;
 }
 float4 wi_frag(wi_v2f i, out float depth : SV_Depth) : SV_Target
 {
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-    float3 eye = mul(unity_WorldToObject, float4(_WorldSpaceCameraPos, 1)).xyz, ray = normalize(i.local - eye);
+    if (_Shape > 0.5) wi_scale = float3(length(unity_ObjectToWorld._m00_m10_m20), length(unity_ObjectToWorld._m01_m11_m21), length(unity_ObjectToWorld._m02_m12_m22));
+    float3 back = i.local * wi_scale, eye = mul(unity_WorldToObject, float4(_WorldSpaceCameraPos, 1)).xyz * wi_scale, ray = normalize(back - eye); float end = length(back - eye);
     if (_Fade < 1)
     {
         // grains by direction, so that both eyes see the same ones; the shader that is not shown in a pixel costs nothing there
@@ -242,18 +251,27 @@ float4 wi_frag(wi_v2f i, out float depth : SV_Depth) : SV_Target
         float start = 0;
         if (_VRChatMirrorMode > 0.5)
         {
-            float4 a = UnityObjectToClipPos(float4(eye, 1)), b = UnityObjectToClipPos(float4(eye + ray, 1)) - a;
+            float4 a = wi_clip(eye), b = wi_clip(eye + ray) - a;
 #if UNITY_REVERSED_Z
             start = max(0, (a.w - a.z) / (b.z - b.w));
 #else
             start = max(0, -(a.z + a.w) / (b.z + b.w));
 #endif
         }
+        if (_Shape > 0.5)
+        {
+            // from outside, a ray starts where it enters the box
+            float3 way = abs(ray) < 1e-6 ? 1e-6 : ray, to = (-0.5 * wi_scale * sign(way) - eye) / way; start = max(start, max(to.x, max(to.y, to.z)));
+            if (_Shape > 1.5) wi_room = max(end - start, 0.0001);
+        }
         bool other = _VRChatMirrorMode > 0.5 || _VRChatCameraMode > 0.5;
         seen = wi_view(eye + ray * start, ray, floor(at * size) + 0.5, size, i.moved, other && _MirrorSteps > 0 ? _MirrorSteps : _MaxSteps); seen.rgb = wi_linear(seen.rgb); if (seen.a > 0) seen.a += start;
+        if (_Shape > 1.5) clip(seen.a > 0 && seen.a < end * 0.9999 ? 1 : -1);
+        // behind a window there is no end, but what stands behind it in the world stays hidden
+        else if (_Shape > 0.5) seen.a = seen.a > 0 ? min(seen.a, end) : end;
     }
     // what the shader never looked at is at the far end of the view
-    float4 clip = UnityObjectToClipPos(float4(eye + ray * seen.a, 1)); float z = clip.z / clip.w;
+    float4 at_clip = wi_clip(eye + ray * seen.a); float z = at_clip.z / at_clip.w;
 #if defined(SHADER_API_GLES3) || defined(SHADER_API_GLCORE)
     z = z * 0.5 + 0.5;
 #endif

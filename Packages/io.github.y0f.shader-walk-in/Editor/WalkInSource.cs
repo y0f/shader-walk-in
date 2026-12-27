@@ -34,6 +34,7 @@ namespace WalkIn
         [Tooltip("Where the shader's own camera is at this many seconds is where you start.")] public float startTime;
         [Tooltip("Keeps the ground level when the shader's camera looks up, down or tilts.")] public bool level = true;
         [Tooltip("What is up in the shader.")] public UpAxis up;
+        [Tooltip("The whole world, or a box in a world that is there already.")] public Shape shape;
         /// <summary>What each channel of the image holds: "2D", "3D", "Cube", "A" to "D" for a buffer, "Black", or nothing to find that out from the code.</summary>
         public string[] channels = new string[4];
         [Serializable]
@@ -44,6 +45,10 @@ namespace WalkIn
         public List<Buffer> buffers = new List<Buffer>();
         public Material material, picture; public Shader shader, pictureShader;
 
+        public enum Shape
+        {
+            World, Window, Model
+        }
         public enum UpAxis
         {
             Automatic, Y, Z, MinusY, MinusZ

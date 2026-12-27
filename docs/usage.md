@@ -6,13 +6,15 @@ You need Unity 2022.3.22f1 and a VRChat world project with SDK 3.10.7 or a later
 
 ## Paste a shader
 
+<img src="../.github/window.png" width="800" alt="The window in Unity: code and settings on the left, the shader on the right">
+
 1. Open `Tools > Shader walk-in > Open`.
 2. Paste the code and press **Convert**. A shader with more tabs than "Image" goes in the tabs with the same names (see [several passes](#several-passes)).
 3. Look around in the preview: drag to look, WASD to walk.
 4. Fill in the author and licence. They are read from the comments when possible, stay with the shader and are shown in the world.
-5. Press **Put in the scene**. You get the shader around the spawn point, an invisible floor and a panel with sliders.
+5. Choose how to [show it](#ways-to-show-it) and press **Put in the scene**.
 
-**Add to ...** puts another shader in the same place, and the world fades from one to the other.
+**Add to ...** puts another shader in the same place, and the world fades from one to the other. All shaders of one place are shown in the same way.
 
 An error names the line in your code. The most common ones:
 
@@ -21,6 +23,22 @@ An error names the line in your code. The most common ones:
 | no camera ray found | The shader is flat, or its camera has an unusual form. In the second case, set the camera by hand (below). |
 | function '...' does not exist | Something is missing, often the "Common" tab. |
 | ... is used as two kinds of texture | The code reads one channel both as a flat image and as a cubemap. |
+
+## Ways to show it
+
+| | What you get | Good for |
+|---|---|---|
+| **Whole world** | The shader around the spawn point, an invisible floor and the panel. | Worlds that are the shader |
+| **Window** | A frame of 1.92 by 1.08 metres, with the world of the shader behind it. It shifts when you move, like a real window. | The view from a room, a portal, pictures on a wall |
+| **Model in a box** | What the camera of the shader looks at, cut out by a box of 0.8 by 0.5 by 0.8 metres. The sky is left out. | A table, a shelf, something to hold |
+
+Move, turn and scale the object of the shader in Unity like any other. For a window and a model, the scale is the size of the box in metres. A larger box shows more of the shader. To make the shader itself larger or smaller, change **Shader units per metre** in its material.
+
+- **To pick it up:** put a Box Collider with **Is Trigger** on and a VRC Pickup on the object with the shader. Add VRC Object Sync if everybody has to see it move.
+- **Several things at once:** each can be a place of its own. Turn off **Settings panel** for the ones that need no sliders.
+- **Speed:** only the pixels of the window or box are drawn, so a small one costs much less than a whole world. It is always drawn at full resolution. The automatic quality lowers its number of steps when needed.
+- **A model needs something solid** in the middle of the picture. Without that the window tells you, and you can choose another second to start at. The example **Island** was made for it.
+- Something that goes on forever, such as a tunnel, is cut off at the sides of the box.
 
 ## Several passes
 
@@ -40,7 +58,7 @@ On Shadertoy a shader can have the tabs "Common" and "Buffer A" to "Buffer D". P
 - **Start at second:** you start where the shader's own camera is at that moment.
 - **Level horizon:** keeps the ground flat when the camera of the shader looks down or tilts. If the world lies on its side, choose what is up.
 - **Ride along** (in the settings): follow the movement of the shader's own camera. This makes many people sick, so it is off.
-- **Shader units per metre:** how big the world is around you.
+- **Shader units per metre:** how big the shader is. A higher number makes everything smaller.
 - **Set the camera by hand:** choose the variable with the position, the one with the direction of the ray, and the line after which both are final. With several passes, first open the tab that has the camera.
 
   ```glsl
@@ -75,7 +93,9 @@ Time, the shader that is shown and its settings are the same for everybody. Qual
 
 Turn on **Only Instance Owner** on the component to keep others from changing the shared part.
 
-**Keep the current look as a preset** on the component stores the values of the materials. Visitors go through them with **Next look**.
+A pillar or wall of the shader can hide the panel, just as it hides a player. Put the panel where the shader leaves room, also when its sliders are at their ends.
+
+**Keep the current look as a preset** on the component stores the values of the materials. Visitors go through them with **Next look**. That button and **Next shader** only show when there is something to choose.
 
 ## From your own scripts
 
@@ -97,7 +117,7 @@ place.SetQuality(0.7f, 64, false);          // resolution, most steps, automatic
 
 The [website](https://y0f.github.io/shader-walk-in/) does the same without Unity: paste a shader, walk around in it, and send it to somebody as a link. The link holds the code itself, and nothing is sent to a server. With a headset, **Enter VR** shows it in both eyes; the left stick walks and the right one turns. After leaving VR it tells how many frames a second it reached, so it is a quick way to see whether a shader is light enough for a Quest.
 
-The website has no panel, no other players and no riding along.
+The website shows the whole world only. It has no panel, no other players and no riding along.
 
 ## Limits
 

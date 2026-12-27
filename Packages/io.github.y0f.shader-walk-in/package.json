@@ -1,13 +1,13 @@
 {
   "name": "io.github.y0f.shader-walk-in",
   "displayName": "shader walk-in",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "unity": "2022.3",
   "description": "Paste a 3D shader, walk around inside it in VRChat.",
   "author": { "name": "y0f (jonathan)", "url": "https://github.com/y0f" },
   "license": "MPL-2.0",
   "vpmDependencies": { "com.vrchat.worlds": ">=3.10.7 <3.11.0" },
-  "url": "https://github.com/y0f/shader-walk-in/releases/download/v0.2.0/io.github.y0f.shader-walk-in-0.2.0.zip",
+  "url": "https://github.com/y0f/shader-walk-in/releases/download/v0.3.0/io.github.y0f.shader-walk-in-0.3.0.zip",
   "documentationUrl": "https://github.com/y0f/shader-walk-in#readme",
   "licensesUrl": "https://github.com/y0f/shader-walk-in/blob/main/LICENSE"
 }
