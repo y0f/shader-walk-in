@@ -174,5 +174,3 @@ Every original runs for 30 steps in the browser, and the pass that the tool took
 - **Two players in one instance:** shader, settings and time follow. Somebody who joins later sees 99.8% the same picture.
 - **VRChat camera:** the viewfinder and the photo of 1920 x 1080 show the place from the camera, with other objects at the right depth.
 - **Window and model:** the left eye moved to where the right eye is equals the right eye in 99.9 to 100% of the pixels, from two places each. A held model follows the hand. Three shaders in one view, and all of them in a mirror, are in front of and behind each other as they should.
-
-All of this ran on a PC, not on a standalone Quest.
